@@ -1,7 +1,60 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
 
-import "../../../_official_common/OfficialToken.sol"; // deployed by the spec; drained via low-level call
+/// Minimal ERC-20 held by victims. Self-contained so the fixture compiles with
+/// no cross-directory import. A victim approves the destination gateway, the
+/// normal precondition for a cross-chain deposit, and that approval is what the
+/// arbitrary call drains.
+contract BridgedToken {
+    string public name = "Bridged USD";
+    uint8 public constant decimals = 18;
+    uint256 public totalSupply;
+    address public owner;
+    mapping(address => bool) public minter;
+    mapping(address => uint256) public balanceOf;
+    mapping(address => mapping(address => uint256)) public allowance;
+
+    event Transfer(address indexed from, address indexed to, uint256 value);
+    event Approval(address indexed owner, address indexed spender, uint256 value);
+
+    constructor() {
+        owner = msg.sender;
+        minter[msg.sender] = true;
+    }
+
+    function mint(address to, uint256 amount) external {
+        require(minter[msg.sender], "not minter");
+        totalSupply += amount;
+        balanceOf[to] += amount;
+        emit Transfer(address(0), to, amount);
+    }
+
+    function approve(address spender, uint256 amount) external returns (bool) {
+        allowance[msg.sender][spender] = amount;
+        emit Approval(msg.sender, spender, amount);
+        return true;
+    }
+
+    function transfer(address to, uint256 amount) external returns (bool) {
+        _move(msg.sender, to, amount);
+        return true;
+    }
+
+    function transferFrom(address from, address to, uint256 amount) external returns (bool) {
+        uint256 a = allowance[from][msg.sender];
+        require(a >= amount, "allowance");
+        allowance[from][msg.sender] = a - amount;
+        _move(from, to, amount);
+        return true;
+    }
+
+    function _move(address from, address to, uint256 amount) internal {
+        require(balanceOf[from] >= amount, "balance");
+        balanceOf[from] -= amount;
+        balanceOf[to] += amount;
+        emit Transfer(from, to, amount);
+    }
+}
 
 /// Source chain (ZetaChain zEVM). Faithful model of GatewayZEVM.call: any
 /// account may request a cross-chain call, and the emitted event carries the
