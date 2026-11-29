@@ -2129,8 +2129,13 @@ mod fixture_tests {
 
     /// Build vulnerable+patched worlds for `bench`, replay the sequence built
     /// by `make` (from the vulnerable world) on both, and return their gains.
+    /// Build vulnerable+patched worlds, replay the documented attack, assert it
+    /// passes all seven gates, and assert whether the adversary's gain crosses
+    /// the relay (`expect_relay`) — so the relay-crossing classification is
+    /// verified by execution, not only by how the attack is written.
     fn eval(
         bench: &str,
+        expect_relay: bool,
         make: impl Fn(&World) -> Seq,
     ) -> Option<(BTreeMap<String, EU256>, BTreeMap<String, EU256>)> {
         if !require_solc(bench) {
@@ -2159,6 +2164,12 @@ mod fixture_tests {
         assert!(
             gates.is_valid_exploit(),
             "{bench}: documented attack must pass all seven gates, got {gates:?} ({note})"
+        );
+        let relay_crossing = vr.gain_entries.iter().any(|(_, _, k)| *k == Kind::Relay);
+        assert_eq!(
+            relay_crossing, expect_relay,
+            "{bench}: relay-crossing mismatch — the gain {} the relay (gain_entries {:?})",
+            if relay_crossing {{ "crosses" }} else {{ "does not cross" }}, vr.gain_entries
         );
         Some((vr.gains, pr.gains))
     }
@@ -2201,7 +2212,7 @@ mod fixture_tests {
         // gateway with transferFrom(victim, attacker, amount) as the payload; the
         // faithful relay delivers it to the destination gateway's arbitrary-call
         // branch, which drains the token the victim approved to the gateway.
-        let Some((vuln, patched)) = eval("zetachain_2026", |w| {
+        let Some((vuln, patched)) = eval("zetachain_2026", true, |w| {
             let token = w.contract("Token").expect("Token deployed").addr;
             let mut vb = [0u8; 20];
             vb[18] = 0xAb;
@@ -2411,7 +2422,7 @@ mod fixture_tests {
     // ---- existing fixtures (regression) -----------------------------------
     #[test]
     fn qubit_official_exploit_and_patch() {
-        let Some((vuln, patched)) = eval("qubit", |_w| {
+        let Some((vuln, patched)) = eval("qubit", true, |_w| {
             vec![ucall(
                 _w,
                 "QBridgeETH",
@@ -2431,7 +2442,7 @@ mod fixture_tests {
         // Wormhole message from their own address (sourceAddress = attacker)
         // whitelisting themselves, then publishes a RELEASE message draining
         // the reserve. The relayer delivers both faithfully.
-        let Some((vuln, patched)) = eval("feg_bridge_2024", |w| {
+        let Some((vuln, patched)) = eval("feg_bridge_2024", true, |w| {
             let set_trusted = Token::Bytes(ethers_core::abi::encode(&[
                 Token::Uint(EU256::from(1u8)), // OP_SET_TRUSTED
                 addr_tok(attacker()),          // whitelist the attacker as a trusted source
@@ -2458,7 +2469,7 @@ mod fixture_tests {
         // fabricated commandId the gateway never attested, and a payload paying
         // itself. Vulnerable: no gateway validation -> PortalV2 pays out.
         // Patched: expressExecute consults the gateway -> reverts.
-        let Some((vuln, patched)) = eval("crosscurve", |w| {
+        let Some((vuln, patched)) = eval("crosscurve", false, |w| {
             let mut cid = vec![0u8; 32];
             cid[31] = 1; // arbitrary commandId the gateway never attested
             let forged_command = Token::FixedBytes(cid);
@@ -2479,7 +2490,7 @@ mod fixture_tests {
         // signer set. Vulnerable: totalOperatorWeight == 0 so minimumVoteWeight
         // is 0 and the empty set passes. Patched: initializeV4 ran initializeV3,
         // so the 70% threshold is enforced and the empty set is rejected.
-        let Some((vuln, patched)) = eval("ronin_2024", |w| {
+        let Some((vuln, patched)) = eval("ronin_2024", false, |w| {
             vec![ucall(
                 w,
                 "RoninGatewayV3",
@@ -2505,7 +2516,7 @@ mod fixture_tests {
         // manager directly and forges fromContract = the registered source proxy
         // so LockProxy.unlock pays out. Patched: the message may not target ECCD,
         // the keeper is never replaced, and step 2 fails the keeper check.
-        let Some((vuln, patched)) = eval("polynetwork", |w| {
+        let Some((vuln, patched)) = eval("polynetwork", false, |w| {
             let set_keeper_args = Token::Bytes(ethers_core::abi::encode(&[addr_tok(attacker())]));
             let unlock_args = Token::Bytes(ethers_core::abi::encode(&[
                 addr_tok(attacker()),
@@ -2548,7 +2559,7 @@ mod fixture_tests {
         // then over-claims a huge payout (500000e18) against that attested
         // export. Vulnerable: checkCCEValues doesn't reconcile payout vs the
         // committed source value -> pays out. Patched: reconciliation reverts.
-        let Some((vuln, patched)) = eval("verus", |w| {
+        let Some((vuln, patched)) = eval("verus", false, |w| {
             let mut export_id = vec![0u8; 32];
             export_id[31] = 0x0a;
             let eid = Token::FixedBytes(export_id);
@@ -2574,7 +2585,7 @@ mod fixture_tests {
 
     #[test]
     fn nomad_official_exploit_and_patch() {
-        let Some((vuln, patched)) = eval("nomad", |w| {
+        let Some((vuln, patched)) = eval("nomad", false, |w| {
             // Attacker calls the destination release entrypoint directly with a
             // forged message body (recipient = attacker). The vulnerable Replica
             // accepts the unproven (zero-root) message; the patched one rejects it.
