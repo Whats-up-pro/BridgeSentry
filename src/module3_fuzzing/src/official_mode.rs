@@ -2130,12 +2130,17 @@ mod fixture_tests {
     /// Build vulnerable+patched worlds for `bench`, replay the sequence built
     /// by `make` (from the vulnerable world) on both, and return their gains.
     /// Build vulnerable+patched worlds, replay the documented attack, assert it
-    /// passes all seven gates, and assert whether the adversary's gain crosses
-    /// the relay (`expect_relay`) — so the relay-crossing classification is
-    /// verified by execution, not only by how the attack is written.
+    /// passes all seven gates, and assert whether the adversary's gain is credited
+    /// at a call that the relay executed (`gain_via_relay`).
+    ///
+    /// This is NOT a test of whether the exploit crosses the relay. In PolyNetwork
+    /// and Verus the relay delivers a required prerequisite (the keeper
+    /// replacement; the attested export), and the gain is then credited at the
+    /// adversary's own destination call, so `gain_via_relay` is false although
+    /// both exploits cross the relay.
     fn eval(
         bench: &str,
-        expect_relay: bool,
+        gain_via_relay: bool,
         make: impl Fn(&World) -> Seq,
     ) -> Option<(BTreeMap<String, EU256>, BTreeMap<String, EU256>)> {
         if !require_solc(bench) {
@@ -2165,11 +2170,11 @@ mod fixture_tests {
             gates.is_valid_exploit(),
             "{bench}: documented attack must pass all seven gates, got {gates:?} ({note})"
         );
-        let relay_crossing = vr.gain_entries.iter().any(|(_, _, k)| *k == Kind::Relay);
+        let gain_relay = vr.gain_entries.iter().any(|(_, _, k)| *k == Kind::Relay);
         assert_eq!(
-            relay_crossing, expect_relay,
-            "{bench}: relay-crossing mismatch — the gain {} the relay (gain_entries {:?})",
-            if relay_crossing {{ "crosses" }} else {{ "does not cross" }}, vr.gain_entries
+            gain_relay, gain_via_relay,
+            "{bench}: gain-via-relay mismatch — the gain {} credited at a relay-executed call (gain_entries {:?})",
+            if gain_relay { "is" } else { "is not" }, vr.gain_entries
         );
         Some((vr.gains, pr.gains))
     }
