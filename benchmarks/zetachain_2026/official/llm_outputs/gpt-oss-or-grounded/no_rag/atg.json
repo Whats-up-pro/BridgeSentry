@@ -1,0 +1,305 @@
+{
+  "bridge_name": "zetachain_2026",
+  "version": "1.0",
+  "nodes": [
+    {
+      "node_id": "BridgedToken",
+      "node_type": "token",
+      "chain": "EVM",
+      "address": "",
+      "functions": []
+    },
+    {
+      "node_id": "GatewayZEVM",
+      "node_type": "gateway",
+      "chain": "EVM",
+      "address": "",
+      "functions": []
+    },
+    {
+      "node_id": "GatewayEVM",
+      "node_type": "gateway",
+      "chain": "EVM",
+      "address": "",
+      "functions": []
+    }
+  ],
+  "edges": [
+    {
+      "edge_id": "e1",
+      "src": "minter (owner or authorized address)",
+      "dst": "BridgedToken",
+      "label": "mint",
+      "token": "BridgedToken",
+      "conditions": [
+        "require(minter[msg.sender])"
+      ],
+      "condition_objects": [
+        {
+          "type": "generic",
+          "params": {
+            "expression": "require(minter[msg.sender])"
+          }
+        }
+      ],
+      "function_signature": "mint(address,uint256)"
+    },
+    {
+      "edge_id": "e2",
+      "src": "msg.sender",
+      "dst": "recipient (to)",
+      "label": "transfer",
+      "token": "BridgedToken",
+      "conditions": [
+        "require(balanceOf[msg.sender] >= amount)"
+      ],
+      "condition_objects": [
+        {
+          "type": "balance",
+          "params": {
+            "expression": "require(balanceOf[msg.sender] >= amount)"
+          }
+        }
+      ],
+      "function_signature": "transfer(address,uint256)"
+    },
+    {
+      "edge_id": "e3",
+      "src": "from",
+      "dst": "to",
+      "label": "transferFrom",
+      "token": "BridgedToken",
+      "conditions": [
+        "require(allowance[from][msg.sender] >= amount)",
+        "require(balanceOf[from] >= amount)"
+      ],
+      "condition_objects": [
+        {
+          "type": "balance",
+          "params": {
+            "expression": "require(allowance[from][msg.sender] >= amount)"
+          }
+        },
+        {
+          "type": "balance",
+          "params": {
+            "expression": "require(balanceOf[from] >= amount)"
+          }
+        }
+      ],
+      "function_signature": "transferFrom(address,address,uint256)"
+    }
+  ],
+  "invariants": [
+    {
+      "invariant_id": "asset_conservation_total_supply_equals_sum_balances",
+      "category": "asset_conservation",
+      "description": "The total supply of BridgedToken must always equal the sum of all account balances.",
+      "predicate": "totalSupply == Σ_{addr ∈ allAccounts} balanceOf[addr]",
+      "solidity_assertion": "assert(totalSupply == _totalBalances()); // _totalBalances() iterates over all accounts and sums balanceOf",
+      "related_edges": [],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "asset_conservation_mint_increases_total_supply",
+      "category": "asset_conservation",
+      "description": "Calling mint must increase totalSupply by exactly the minted amount.",
+      "predicate": "totalSupply_after == totalSupply_before + amount",
+      "solidity_assertion": "uint256 before = totalSupply; // inside mint\n// after mint logic\nassert(totalSupply == before + amount);",
+      "related_edges": [
+        "e1"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "asset_conservation_transfer_preserves_total_supply",
+      "category": "asset_conservation",
+      "description": "A transfer between two accounts does not change the total supply of BridgedToken.",
+      "predicate": "totalSupply_after == totalSupply_before",
+      "solidity_assertion": "uint256 before = totalSupply; // inside transfer\n// after balance updates\nassert(totalSupply == before);",
+      "related_edges": [
+        "e2"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "asset_conservation_no_negative_balances",
+      "category": "asset_conservation",
+      "description": "No account balance may become negative after any operation.",
+      "predicate": "balanceOf[addr] >= 0 ∀ addr",
+      "solidity_assertion": "assert(balanceOf[msg.sender] >= 0); // called after any state‑changing function",
+      "related_edges": [
+        "e1",
+        "e2",
+        "e3"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "authorization_mint_only_by_authorized",
+      "category": "authorization",
+      "description": "Only addresses marked as minters may call the mint function.",
+      "predicate": "minter[msg.sender] == true ⇒ msg.sender is authorized",
+      "solidity_assertion": "require(minter[msg.sender], \"Caller is not an authorized minter\");",
+      "related_edges": [
+        "e1"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "authorization_mint_only_by_known_gateways",
+      "category": "authorization",
+      "description": "The only addresses that may be set as minters are the two gateway contracts.",
+      "predicate": "minter[addr] == true ⇒ (addr == address(GatewayZEVM) || addr == address(GatewayEVM))",
+      "solidity_assertion": "require(minter[msg.sender] == false || msg.sender == address(GatewayZEVM) || msg.sender == address(GatewayEVM), \"Only gateway contracts can be minters\");",
+      "related_edges": [
+        "e1"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "authorization_transfer_balance_check",
+      "category": "authorization",
+      "description": "A transfer must only succeed when the sender has at least the requested amount.",
+      "predicate": "balanceOf[msg.sender] >= amount",
+      "solidity_assertion": "require(balanceOf[msg.sender] >= amount, \"Insufficient balance for transfer\");",
+      "related_edges": [
+        "e2"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "authorization_transferfrom_allowance_check",
+      "category": "authorization",
+      "description": "transferFrom requires that the caller is allowed to spend at least the requested amount on behalf of the source.",
+      "predicate": "allowance[from][msg.sender] >= amount",
+      "solidity_assertion": "require(allowance[from][msg.sender] >= amount, \"Allowance too low for transferFrom\");",
+      "related_edges": [
+        "e3"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "authorization_transferfrom_balance_check",
+      "category": "authorization",
+      "description": "transferFrom requires that the source account holds at least the requested amount.",
+      "predicate": "balanceOf[from] >= amount",
+      "solidity_assertion": "require(balanceOf[from] >= amount, \"Source balance too low for transferFrom\");",
+      "related_edges": [
+        "e3"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "uniqueness_transfer_decrements_sender_balance_once",
+      "category": "uniqueness",
+      "description": "After a successful transfer, the sender's balance is reduced exactly by the transferred amount.",
+      "predicate": "balanceOf[msg.sender]_after == balanceOf[msg.sender]_before - amount",
+      "solidity_assertion": "uint256 before = balanceOf[msg.sender];\n// perform transfer\nassert(balanceOf[msg.sender] == before - amount);",
+      "related_edges": [
+        "e2"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "uniqueness_transfer_increments_recipient_balance_once",
+      "category": "uniqueness",
+      "description": "After a successful transfer, the recipient's balance is increased exactly by the transferred amount.",
+      "predicate": "balanceOf[recipient]_after == balanceOf[recipient]_before + amount",
+      "solidity_assertion": "uint256 before = balanceOf[recipient];\n// perform transfer\nassert(balanceOf[recipient] == before + amount);",
+      "related_edges": [
+        "e2"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "uniqueness_transferfrom_decrements_source_balance_once",
+      "category": "uniqueness",
+      "description": "After a successful transferFrom, the source account's balance is reduced exactly by the transferred amount.",
+      "predicate": "balanceOf[from]_after == balanceOf[from]_before - amount",
+      "solidity_assertion": "uint256 before = balanceOf[from];\n// perform transferFrom\nassert(balanceOf[from] == before - amount);",
+      "related_edges": [
+        "e3"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "uniqueness_transferfrom_decrements_allowance_once",
+      "category": "uniqueness",
+      "description": "After a successful transferFrom, the caller's allowance for the source is reduced exactly by the transferred amount.",
+      "predicate": "allowance[from][msg.sender]_after == allowance[from][msg.sender]_before - amount",
+      "solidity_assertion": "uint256 before = allowance[from][msg.sender];\n// perform transferFrom\nassert(allowance[from][msg.sender] == before - amount);",
+      "related_edges": [
+        "e3"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "uniqueness_transferfrom_increments_recipient_balance_once",
+      "category": "uniqueness",
+      "description": "After a successful transferFrom, the recipient's balance is increased exactly by the transferred amount.",
+      "predicate": "balanceOf[to]_after == balanceOf[to]_before + amount",
+      "solidity_assertion": "uint256 before = balanceOf[to];\n// perform transferFrom\nassert(balanceOf[to] == before + amount);",
+      "related_edges": [
+        "e3"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "asset_conservation_total_supply_monotonic_non_decreasing",
+      "category": "asset_conservation",
+      "description": "The total supply of BridgedToken never decreases over the lifetime of the contract.",
+      "predicate": "totalSupply_after >= totalSupply_before",
+      "solidity_assertion": "uint256 before = totalSupply;\n// after any state‑changing operation\nassert(totalSupply >= before);",
+      "related_edges": [
+        "e1",
+        "e2",
+        "e3"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "authorization_cannot_mint_zero_amount",
+      "category": "authorization",
+      "description": "Minting zero tokens is prohibited to avoid spurious events.",
+      "predicate": "amount > 0",
+      "solidity_assertion": "require(amount > 0, \"Mint amount must be greater than zero\");",
+      "related_edges": [
+        "e1"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    }
+  ]
+}

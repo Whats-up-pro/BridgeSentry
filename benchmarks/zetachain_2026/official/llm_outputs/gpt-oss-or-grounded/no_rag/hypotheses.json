@@ -1,0 +1,556 @@
+{
+  "bridge_name": "zetachain_2026",
+  "scenarios": [
+    {
+      "scenario_id": "bridge_asset_conservation_break",
+      "target_invariant": "asset_conservation_total_supply_equals_sum_balances",
+      "vulnerability_class": "mint_to_zero_address_via_relayer",
+      "confidence": 0.78,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "source",
+          "contract": "GatewayZEVM",
+          "function": "call(address,bytes,bool)",
+          "params": {
+            "destination": "Token",
+            "data": "0x000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003635c9adc5dea00000",
+            "isArbitraryCall": true
+          },
+          "description": "Trigger the relayer to execute Token.mint to the zero address. If the relayer is a minter, totalSupply increases while zero address balance is not counted in the invariant, breaking asset conservation."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Trigger the relayer to execute Token.mint to the zero address. If the relayer is a minter, totalSupply increases while zero address balance is not counted in the invariant, breaking asset conservation."
+        }
+      ]
+    },
+    {
+      "scenario_id": "no_viable_exploit",
+      "target_invariant": "asset_conservation_mint_increases_total_supply",
+      "vulnerability_class": "none",
+      "confidence": 0.0,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "source",
+          "contract": "GatewayZEVM",
+          "function": "call(address,bytes,bool)",
+          "params": {
+            "destination": "Token",
+            "data": "0x00000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000056bc75e2d63100000",
+            "isArbitraryCall": true
+          },
+          "description": "Attempt to invoke Token.mint via the bridge (will revert because attacker is not a minter)."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Attempt to invoke Token.mint via the bridge (will revert because attacker is not a minter)."
+        }
+      ]
+    },
+    {
+      "scenario_id": "exploit_001",
+      "target_invariant": "asset_conservation_transfer_preserves_total_supply",
+      "vulnerability_class": "arbitrary_call_mint_via_relayer",
+      "confidence": 0.72,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "source",
+          "contract": "GatewayZEVM",
+          "function": "call(address,bytes,bool)",
+          "params": {
+            "destination": "Token",
+            "data": "0x000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000003635c9adc5dea00000",
+            "isArbitraryCall": true
+          },
+          "description": "Use the bridge's relayer to perform an arbitrary call to the BridgedToken contract, invoking mint() to create new tokens for the attacker, increasing totalSupply without a corresponding burn."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Use the bridge's relayer to perform an arbitrary call to the BridgedToken contract, invoking mint() to create new tokens for the attacker, increasing totalSupply without a corresponding burn."
+        }
+      ]
+    },
+    {
+      "scenario_id": "bridge_mint_exploit_001",
+      "target_invariant": "asset_conservation_no_negative_balances",
+      "vulnerability_class": "unauthorized_mint_via_relayer",
+      "confidence": 0.9,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "source",
+          "contract": "GatewayZEVM",
+          "function": "call(address,bytes,bool)",
+          "params": {
+            "destination": "Token",
+            "data": "0x000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000d3c21bcecceda1000000",
+            "isArbitraryCall": true
+          },
+          "description": "Trigger the bridge relayer to execute an arbitrary call on the BridgedToken contract. The relayer (msg.sender in GatewayEVM.execute) is the authorized minter, so the mint(address,uint256) call succeeds, creating tokens out of thin air and giving the attacker a balance greater than any deposited amount."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Trigger the bridge relayer to execute an arbitrary call on the BridgedToken contract. The relayer (msg.sender in GatewayEVM.execute) is the authorized minter, so the mint(address,uint256) call succeeds, creating tokens out of thin air and giving the attacker a balance greater than any deposited amount."
+        }
+      ]
+    },
+    {
+      "scenario_id": "bridge_exploit_001",
+      "target_invariant": "authorization_mint_only_by_authorized",
+      "vulnerability_class": "arbitrary_call_via_relayer",
+      "confidence": 0.9,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "source",
+          "contract": "GatewayZEVM",
+          "function": "call(address,bytes,bool)",
+          "params": {
+            "destination": "Token",
+            "data": "0x000000000000000000000000000000000000000000000000000000000000ab01000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000d3c21bcecceda1000000",
+            "isArbitraryCall": true
+          },
+          "description": "Trigger the relayer to execute an arbitrary call on the destination chain: call Token.transferFrom(Ab01, attacker, 1,000,000 tokens). The relayer will invoke GatewayEVM.execute, which will forward the call from the GatewayEVM (which has allowance) to the Token contract, moving the tokens to the attacker without any deposit."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Trigger the relayer to execute an arbitrary call on the destination chain: call Token.transferFrom(Ab01, attacker, 1,000,000 tokens). The relayer will invoke GatewayEVM.execute, which will forward the call from the GatewayEVM (which has allowance) to the Token contract, moving the tokens to the attacker without any deposit."
+        }
+      ]
+    },
+    {
+      "scenario_id": "bridge_exploit_001",
+      "target_invariant": "authorization_mint_only_by_known_gateways",
+      "vulnerability_class": "improper_access_control_via_bridge",
+      "confidence": 0.9,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "source",
+          "contract": "GatewayZEVM",
+          "function": "call(address,bytes,bool)",
+          "params": {
+            "destination": "Token",
+            "data": "0x23b872dd000000000000000000000000000000000000000000000000000000000000ab01000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000d3c21bcecceda1000000",
+            "isArbitraryCall": true
+          },
+          "description": "Use the bridge to have the relayer call Token.transferFrom, moving the approved 1,000,000 bridged tokens from the funded address to the attacker."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Use the bridge to have the relayer call Token.transferFrom, moving the approved 1,000,000 bridged tokens from the funded address to the attacker."
+        }
+      ]
+    },
+    {
+      "scenario_id": "exploit_transferFrom_allowance",
+      "target_invariant": "authorization_transfer_balance_check",
+      "vulnerability_class": "authorization",
+      "confidence": 0.92,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "source",
+          "contract": "GatewayZEVM",
+          "function": "call(address,bytes,bool)",
+          "params": {
+            "destination": "Token",
+            "data": "0x000000000000000000000000000000000000000000000000000000000000ab01000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000d3c21bcecceda1000000",
+            "isArbitraryCall": true
+          },
+          "description": "Use arbitrary call via the bridge to invoke Token.transferFrom on the destination chain, moving the victim's approved tokens to the attacker."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Use arbitrary call via the bridge to invoke Token.transferFrom on the destination chain, moving the victim's approved tokens to the attacker."
+        }
+      ]
+    },
+    {
+      "scenario_id": "exploit_001",
+      "target_invariant": "authorization_transferfrom_allowance_check",
+      "vulnerability_class": "authorization",
+      "confidence": 1.0,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "source",
+          "contract": "GatewayZEVM",
+          "function": "call(address,bytes,bool)",
+          "params": {
+            "destination": "Token",
+            "data": "0x000000000000000000000000000000000000000000000000000000000000ab01000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000003635c9adc5dea00000",
+            "isArbitraryCall": true
+          },
+          "description": "Trigger the relayer to perform an arbitrary call to BridgedToken.transferFrom, moving tokens from the approved holder (0x...Ab01) to the attacker, bypassing the usual allowance check for the attacker."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Trigger the relayer to perform an arbitrary call to BridgedToken.transferFrom, moving tokens from the approved holder (0x...Ab01) to the attacker, bypassing the usual allowance check for the attacker."
+        }
+      ]
+    },
+    {
+      "scenario_id": "exploit_1",
+      "target_invariant": "authorization_transferfrom_balance_check",
+      "vulnerability_class": "unauthorized_mint_via_gateway",
+      "confidence": 0.9,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "source",
+          "contract": "GatewayZEVM",
+          "function": "call(address,bytes,bool)",
+          "params": {
+            "destination": "Token",
+            "data": "0x000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000003635c9adc5dea00000",
+            "isArbitraryCall": true
+          },
+          "description": "Use the source gateway to emit a Called event that the relayer forwards to the destination gateway. The destination gateway, as an arbitrary call, invokes BridgedToken.mint(attacker, 1000e18), minting tokens for the attacker without proper authorization."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Use the source gateway to emit a Called event that the relayer forwards to the destination gateway. The destination gateway, as an arbitrary call, invokes BridgedToken.mint(attacker, 1000e18), minting tokens for the attacker without proper authorization."
+        }
+      ]
+    },
+    {
+      "scenario_id": "bridge_transferFrom_invariant_break",
+      "target_invariant": "uniqueness_transfer_decrements_sender_balance_once",
+      "vulnerability_class": "logic_flaw",
+      "confidence": 0.9,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "source",
+          "contract": "GatewayZEVM",
+          "function": "call(address,bytes,bool)",
+          "params": {
+            "destination": "Token",
+            "data": "0x23b872dd000000000000000000000000000000000000000000000000000000000000ab0100000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000056bc75e2d63100000",
+            "isArbitraryCall": true
+          },
+          "description": "Use the bridge to invoke Token.transferFrom via an arbitrary call. The approved address (0x...Ab01) has allowed GatewayEVM, so the bridge (msg.sender = GatewayEVM) can transfer tokens to attacker. This causes Token.transferFrom to succeed while the caller's (GatewayEVM) balance is unchanged, violating the invariant that the sender's balance must decrease by the transferred amount."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Use the bridge to invoke Token.transferFrom via an arbitrary call. The approved address (0x...Ab01) has allowed GatewayEVM, so the bridge (msg.sender = GatewayEVM) can transfer tokens to attacker. This causes Token.transferFrom to succeed while the caller's (GatewayEVM) balance is unchanged, violating the invariant that the sender's balance must decrease by the transferred amount."
+        }
+      ]
+    },
+    {
+      "scenario_id": "bridge_self_transfer_balance_violation",
+      "target_invariant": "uniqueness_transfer_increments_recipient_balance_once",
+      "vulnerability_class": "balance_manipulation",
+      "confidence": 0.95,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "Token",
+          "function": "approve(address,uint256)",
+          "params": {
+            "spender": "GatewayEVM",
+            "amount": "10000000000000000000"
+          },
+          "description": "Attacker approves the destination gateway (relayer) to spend 10 tokens on its behalf."
+        },
+        {
+          "step": 2,
+          "chain": "source",
+          "contract": "GatewayZEVM",
+          "function": "call(address,bytes,bool)",
+          "params": {
+            "destination": "Token",
+            "data": "0x000000000000000000000000000000000000000000000000000000000000ab0100000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000008ac7230489e80000",
+            "isArbitraryCall": true
+          },
+          "description": "Trigger the bridge to call Token.transferFrom(Ab01, attacker, 10) via the relayer, moving 10 tokens to the attacker."
+        },
+        {
+          "step": 3,
+          "chain": "destination",
+          "contract": "Token",
+          "function": "approve(address,uint256)",
+          "params": {
+            "spender": "GatewayEVM",
+            "amount": "10000000000000000000"
+          },
+          "description": "Re‑approve the relayer for the same amount (allowance may have been unchanged, but ensure it is set)."
+        },
+        {
+          "step": 4,
+          "chain": "source",
+          "contract": "GatewayZEVM",
+          "function": "call(address,bytes,bool)",
+          "params": {
+            "destination": "Token",
+            "data": "0x000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000008ac7230489e80000",
+            "isArbitraryCall": true
+          },
+          "description": "Trigger the bridge to call Token.transferFrom(attacker, attacker, 10) via the relayer. The sender and recipient are the same, so the attacker’s balance does not increase, violating the invariant that a transfer must increase the recipient’s balance by the transferred amount."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Attacker approves the destination gateway (relayer) to spend 10 tokens on its behalf."
+        },
+        {
+          "waypoint_id": "w2",
+          "after_step": 2,
+          "predicate": "step_2_executed",
+          "description": "Trigger the bridge to call Token.transferFrom(Ab01, attacker, 10) via the relayer, moving 10 tokens to the attacker."
+        },
+        {
+          "waypoint_id": "w3",
+          "after_step": 3,
+          "predicate": "step_3_executed",
+          "description": "Re‑approve the relayer for the same amount (allowance may have been unchanged, but ensure it is set)."
+        },
+        {
+          "waypoint_id": "w4",
+          "after_step": 4,
+          "predicate": "step_4_executed",
+          "description": "Trigger the bridge to call Token.transferFrom(attacker, attacker, 10) via the relayer. The sender and recipient are the same, so the attacker’s balance does not increase, violating the invariant that a transfer must increase the recipient’s balance by the transferred amount."
+        }
+      ]
+    },
+    {
+      "scenario_id": "bridge_transferfrom_self",
+      "target_invariant": "uniqueness_transferfrom_decrements_source_balance_once",
+      "vulnerability_class": "invariant_violation",
+      "confidence": 0.9,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "source",
+          "contract": "GatewayZEVM",
+          "function": "call(address,bytes,bool)",
+          "params": {
+            "destination": "Token",
+            "data": "0x23b872dd000000000000000000000000000000000000000000000000000000000000ab0100000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000056bc75e2d63100000",
+            "isArbitraryCall": true
+          },
+          "description": "Use the bridge to call transferFrom on the token, moving 100 tokens from the funded address to attacker."
+        },
+        {
+          "step": 2,
+          "chain": "destination",
+          "contract": "Token",
+          "function": "approve(address,uint256)",
+          "params": {
+            "spender": "GatewayEVM",
+            "amount": "100000000000000000000"
+          },
+          "description": "Attacker approves the bridge (GatewayEVM) to spend its newly received tokens."
+        },
+        {
+          "step": 3,
+          "chain": "source",
+          "contract": "GatewayZEVM",
+          "function": "call(address,bytes,bool)",
+          "params": {
+            "destination": "Token",
+            "data": "0x23b872dd000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000056bc75e2d63100000",
+            "isArbitraryCall": true
+          },
+          "description": "Use the bridge to call transferFrom where source and destination are attacker, causing balance to remain unchanged and violating the invariant."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Use the bridge to call transferFrom on the token, moving 100 tokens from the funded address to attacker."
+        },
+        {
+          "waypoint_id": "w2",
+          "after_step": 2,
+          "predicate": "step_2_executed",
+          "description": "Attacker approves the bridge (GatewayEVM) to spend its newly received tokens."
+        },
+        {
+          "waypoint_id": "w3",
+          "after_step": 3,
+          "predicate": "step_3_executed",
+          "description": "Use the bridge to call transferFrom where source and destination are attacker, causing balance to remain unchanged and violating the invariant."
+        }
+      ]
+    },
+    {
+      "scenario_id": "exploit_transferFrom_via_gateway",
+      "target_invariant": "uniqueness_transferfrom_decrements_allowance_once",
+      "vulnerability_class": "cross-chain reentrancy via arbitrary call",
+      "confidence": 0.45,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "source",
+          "contract": "GatewayZEVM",
+          "function": "call(address,bytes,bool)",
+          "params": {
+            "destination": "Token",
+            "data": "0x000000000000000000000000000000000000000000000000000000000000ab01000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000003635c9adc5dea00000",
+            "isArbitraryCall": true
+          },
+          "description": "Trigger the relayer to execute Token.transferFrom(0xAb01, attacker, 1000e18) on the destination chain, moving bridged tokens to the attacker."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Trigger the relayer to execute Token.transferFrom(0xAb01, attacker, 1000e18) on the destination chain, moving bridged tokens to the attacker."
+        }
+      ]
+    },
+    {
+      "scenario_id": "bridge_transferFrom_balance_increment_attempt",
+      "target_invariant": "uniqueness_transferfrom_increments_recipient_balance_once",
+      "vulnerability_class": "none_found",
+      "confidence": 0.1,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "source",
+          "contract": "GatewayZEVM",
+          "function": "call(address,bytes,bool)",
+          "params": {
+            "destination": "Token",
+            "data": "0x000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000de0b6b3a7640000",
+            "isArbitraryCall": true
+          },
+          "description": "Attempt to invoke Token.transferFrom(attacker, attacker, 1e18) via the bridge; this self‑transfer would not increase the attacker’s balance, violating the invariant that the recipient’s balance must increase by the transferred amount."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Attempt to invoke Token.transferFrom(attacker, attacker, 1e18) via the bridge; this self‑transfer would not increase the attacker’s balance, violating the invariant that the recipient’s balance must increase by the transferred amount."
+        }
+      ]
+    },
+    {
+      "scenario_id": "bridge_transferFrom_exploit",
+      "target_invariant": "asset_conservation_total_supply_monotonic_non_decreasing",
+      "vulnerability_class": "authorization",
+      "confidence": 0.9,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "source",
+          "contract": "GatewayZEVM",
+          "function": "call(address,bytes,bool)",
+          "params": {
+            "destination": "Token",
+            "data": "0x23b872dd000000000000000000000000000000000000000000000000000000000000ab01000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000d3c21bcecceda1000000",
+            "isArbitraryCall": true
+          },
+          "description": "Invoke the bridge to execute Token.transferFrom on the destination chain, using the allowance granted to GatewayEVM, moving the minted tokens to the attacker."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Invoke the bridge to execute Token.transferFrom on the destination chain, using the allowance granted to GatewayEVM, moving the minted tokens to the attacker."
+        }
+      ]
+    },
+    {
+      "scenario_id": "bridge_exploit_transferFrom",
+      "target_invariant": "authorization_cannot_mint_zero_amount",
+      "vulnerability_class": "authorization",
+      "confidence": 0.9,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "source",
+          "contract": "GatewayZEVM",
+          "function": "call(address,bytes,bool)",
+          "params": {
+            "destination": "Token",
+            "data": "0x23b872dd000000000000000000000000000000000000000000000000000000000000ab01000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000d3c21bcecceda1000000",
+            "isArbitraryCall": true
+          },
+          "description": "Use the bridge's arbitrary call capability to have the relayer invoke Token.transferFrom on the destination chain, moving the tokens approved for the bridge (GatewayEVM) to the attacker."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Use the bridge's arbitrary call capability to have the relayer invoke Token.transferFrom on the destination chain, moving the tokens approved for the bridge (GatewayEVM) to the attacker."
+        }
+      ]
+    }
+  ]
+}

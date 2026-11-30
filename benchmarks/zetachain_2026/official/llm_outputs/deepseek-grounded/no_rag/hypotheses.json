@@ -1,0 +1,491 @@
+{
+  "bridge_name": "zetachain_2026",
+  "scenarios": [
+    {
+      "scenario_id": "direct_mint_exploit",
+      "target_invariant": "mint_only_after_lock",
+      "vulnerability_class": "unauthorized_minting",
+      "confidence": 0.9,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "Token",
+          "function": "mint(address,uint256)",
+          "params": {
+            "to": "attacker",
+            "amount": "1000000000000000000000000"
+          },
+          "description": "Directly mint tokens to attacker without any locking on source chain"
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Directly mint tokens to attacker without any locking on source chain"
+        }
+      ]
+    },
+    {
+      "scenario_id": "double_mint_exploit",
+      "target_invariant": "no_double_mint",
+      "vulnerability_class": "replay_attack",
+      "confidence": 0.5,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "source",
+          "contract": "GatewayZEVM",
+          "function": "call(address,bytes,bool)",
+          "params": {
+            "destination": "Token",
+            "data": "0x000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000d3c21bcecceda1000000",
+            "isArbitraryCall": true
+          },
+          "description": "Initiate a mint call to the Token contract on the destination chain"
+        },
+        {
+          "step": 2,
+          "chain": "source",
+          "contract": "GatewayZEVM",
+          "function": "call(address,bytes,bool)",
+          "params": {
+            "destination": "Token",
+            "data": "0x000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000d3c21bcecceda1000000",
+            "isArbitraryCall": true
+          },
+          "description": "Repeat the same mint call to exploit the lack of message uniqueness check"
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Initiate a mint call to the Token contract on the destination chain"
+        },
+        {
+          "waypoint_id": "w2",
+          "after_step": 2,
+          "predicate": "step_2_executed",
+          "description": "Repeat the same mint call to exploit the lack of message uniqueness check"
+        }
+      ]
+    },
+    {
+      "scenario_id": "unauthorized_mint",
+      "target_invariant": "valid_sender_authorization",
+      "vulnerability_class": "unauthorized_mint",
+      "confidence": 0.9,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "source",
+          "contract": "GatewayZEVM",
+          "function": "call(address,bytes,bool)",
+          "params": {
+            "destination": "Token",
+            "data": "0x40c10f19000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000d3c21bcecceda1000000",
+            "isArbitraryCall": true
+          },
+          "description": "Trigger a mint on the destination chain via the bridge without proper authorization"
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Trigger a mint on the destination chain via the bridge without proper authorization"
+        }
+      ]
+    },
+    {
+      "scenario_id": "bridge_balance_negative",
+      "target_invariant": "bridge_balance_non_negative",
+      "vulnerability_class": "arbitrary_call_exploit",
+      "confidence": 0.5,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "source",
+          "contract": "GatewayZEVM",
+          "function": "call(address,bytes,bool)",
+          "params": {
+            "destination": "Token",
+            "data": "0xa9059cbb000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000d3c21bcecceda1000000",
+            "isArbitraryCall": true
+          },
+          "description": "Initiate a call to transfer tokens to the attacker"
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Initiate a call to transfer tokens to the attacker"
+        }
+      ]
+    },
+    {
+      "scenario_id": "zeta_gateway_transfer_from_exploit",
+      "target_invariant": "transfer_only_owner",
+      "vulnerability_class": "unauthorized_transfer",
+      "confidence": 0.5,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "source",
+          "contract": "GatewayZEVM",
+          "function": "call(address,bytes,bool)",
+          "params": {
+            "destination": "Token",
+            "data": "0x23b872dd000000000000000000000000000000000000000000000000000000000000ab01000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000d3c21bcecceda1000000",
+            "isArbitraryCall": true
+          },
+          "description": "Exploit the GatewayZEVM.call function to initiate a transferFrom from 0x000000000000000000000000000000000000Ab01 to attacker."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Exploit the GatewayZEVM.call function to initiate a transferFrom from 0x000000000000000000000000000000000000Ab01 to attacker."
+        }
+      ]
+    },
+    {
+      "scenario_id": "approve_through_bridge",
+      "target_invariant": "approve_only_owner",
+      "vulnerability_class": "unauthorized_approval",
+      "confidence": 0.9,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "source",
+          "contract": "GatewayZEVM",
+          "function": "call(address,bytes,bool)",
+          "params": {
+            "destination": "Token",
+            "data": "0x095ea7b3000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000d3c21bcecceda1000000",
+            "isArbitraryCall": true
+          },
+          "description": "Initiate a cross-chain call to approve attacker as spender"
+        },
+        {
+          "step": 2,
+          "chain": "destination",
+          "contract": "Token",
+          "function": "transferFrom(address,address,uint256)",
+          "params": {
+            "from": "0x000000000000000000000000000000000000Ab01",
+            "to": "attacker",
+            "amount": "1000000000000000000000000"
+          },
+          "description": "Transfer tokens from the pre-approved address to attacker"
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Initiate a cross-chain call to approve attacker as spender"
+        },
+        {
+          "waypoint_id": "w2",
+          "after_step": 2,
+          "predicate": "step_2_executed",
+          "description": "Transfer tokens from the pre-approved address to attacker"
+        }
+      ]
+    },
+    {
+      "scenario_id": "transfer_from_bypass",
+      "target_invariant": "transfer_from_approved",
+      "vulnerability_class": "authorization_bypass",
+      "confidence": 0.5,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "source",
+          "contract": "GatewayZEVM",
+          "function": "call(address,bytes,bool)",
+          "params": {
+            "destination": "Token",
+            "data": "0x23b872dd000000000000000000000000000000000000000000000000000000000000ab01000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000d3c21bcecceda1000000",
+            "isArbitraryCall": true
+          },
+          "description": "Call transferFrom on Token contract via GatewayZEVM, transferring tokens from 0x000000000000000000000000000000000000Ab01 to attacker"
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Call transferFrom on Token contract via GatewayZEVM, transferring tokens from 0x000000000000000000000000000000000000Ab01 to attacker"
+        }
+      ]
+    },
+    {
+      "scenario_id": "cross-chain-bridge-value-extraction",
+      "target_invariant": "call_only_authorized",
+      "vulnerability_class": "unauthorized_call_execution",
+      "confidence": 0.5,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "source",
+          "contract": "GatewayZEVM",
+          "function": "call(address,bytes,bool)",
+          "params": {
+            "destination": "Token",
+            "data": "0xa9059cbb000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000d3c21bcecceda1000000",
+            "isArbitraryCall": true
+          },
+          "description": "Step 1"
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Step 1"
+        }
+      ]
+    },
+    {
+      "scenario_id": "gateway_evm_unauthorized_execution",
+      "target_invariant": "execute_only_authorized",
+      "vulnerability_class": "unauthorized_execution",
+      "confidence": 0.5,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "source",
+          "contract": "GatewayZEVM",
+          "function": "call(address,bytes,bool)",
+          "params": {
+            "destination": "attacker",
+            "data": "0xa9059cbb000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000d3c21bcecceda1000000",
+            "isArbitraryCall": true
+          },
+          "description": "Trigger an arbitrary call to transfer tokens to the attacker"
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Trigger an arbitrary call to transfer tokens to the attacker"
+        }
+      ]
+    },
+    {
+      "scenario_id": "reentrancy_attack",
+      "target_invariant": "no_reentrancy",
+      "vulnerability_class": "reentrancy",
+      "confidence": 0.5,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "source",
+          "contract": "GatewayZEVM",
+          "function": "call(address,bytes,bool)",
+          "params": {
+            "destination": "Token",
+            "data": "0x40c10f19000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000d3c21bcecceda1000000",
+            "isArbitraryCall": true
+          },
+          "description": "Initiate a call to mint tokens to the attacker's address"
+        },
+        {
+          "step": 2,
+          "chain": "source",
+          "contract": "GatewayZEVM",
+          "function": "call(address,bytes,bool)",
+          "params": {
+            "destination": "Token",
+            "data": "0x40c10f19000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000d3c21bcecceda1000000",
+            "isArbitraryCall": true
+          },
+          "description": "Initiate a second call to mint tokens to the attacker's address"
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Initiate a call to mint tokens to the attacker's address"
+        },
+        {
+          "waypoint_id": "w2",
+          "after_step": 2,
+          "predicate": "step_2_executed",
+          "description": "Initiate a second call to mint tokens to the attacker's address"
+        }
+      ]
+    },
+    {
+      "scenario_id": "mint_zero_amount",
+      "target_invariant": "mint_amount_positive",
+      "vulnerability_class": "logic_error",
+      "confidence": 0.5,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "Token",
+          "function": "mint(address,uint256)",
+          "params": {
+            "to": "attacker",
+            "amount": "0"
+          },
+          "description": "Mint zero tokens to the attacker, violating the mint_amount_positive invariant"
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Mint zero tokens to the attacker, violating the mint_amount_positive invariant"
+        }
+      ]
+    },
+    {
+      "scenario_id": "zeta_gateway_transfer_zero_amount",
+      "target_invariant": "transfer_amount_positive",
+      "vulnerability_class": "zero_amount_transfer",
+      "confidence": 0.5,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "source",
+          "contract": "GatewayZEVM",
+          "function": "call(address,bytes,bool)",
+          "params": {
+            "destination": "Token",
+            "data": "0x00000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000",
+            "isArbitraryCall": true
+          },
+          "description": "Call the GatewayZEVM to initiate a transfer of zero amount to the attacker"
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Call the GatewayZEVM to initiate a transfer of zero amount to the attacker"
+        }
+      ]
+    },
+    {
+      "scenario_id": "negative_approval_exploit",
+      "target_invariant": "approve_amount_non_negative",
+      "vulnerability_class": "integer_underflow",
+      "confidence": 0.5,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "Token",
+          "function": "approve(address,uint256)",
+          "params": {
+            "spender": "attacker",
+            "amount": "115792089237316195423570985008687907853269984665640564039457584007913129639935"
+          },
+          "description": "Attempt to set a negative approval amount, violating the invariant"
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Attempt to set a negative approval amount, violating the invariant"
+        }
+      ]
+    },
+    {
+      "scenario_id": "call_target_zero_exploit",
+      "target_invariant": "call_target_exists",
+      "vulnerability_class": "arbitrary_call_to_zero_address",
+      "confidence": 0.8,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "source",
+          "contract": "GatewayZEVM",
+          "function": "call(address,bytes,bool)",
+          "params": {
+            "destination": "0x0000000000000000000000000000000000000000",
+            "data": "0xa9059cbb000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000d3c21bcecceda1000000",
+            "isArbitraryCall": true
+          },
+          "description": "Trigger a call to zero address with arbitrary transfer data"
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Trigger a call to zero address with arbitrary transfer data"
+        }
+      ]
+    },
+    {
+      "scenario_id": "arbitrary_call_zero_address",
+      "target_invariant": "execute_target_exists",
+      "vulnerability_class": "arbitrary_call",
+      "confidence": 0.5,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "source",
+          "contract": "GatewayZEVM",
+          "function": "call(address,bytes,bool)",
+          "params": {
+            "destination": "0x0000000000000000000000000000000000000000",
+            "data": "0x00000000000000000000000000000000000000000000d3c21bcecceda1000000",
+            "isArbitraryCall": true
+          },
+          "description": "Calling GatewayZEVM.call with destination as address(0) and isArbitraryCall as true to trigger GatewayEVM.execute with address(0) as destination"
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Calling GatewayZEVM.call with destination as address(0) and isArbitraryCall as true to trigger GatewayEVM.execute with address(0) as destination"
+        }
+      ]
+    }
+  ]
+}

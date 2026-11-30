@@ -1,0 +1,296 @@
+{
+  "bridge_name": "zetachain_2026",
+  "version": "1.0",
+  "nodes": [
+    {
+      "node_id": "BridgedToken",
+      "node_type": "token",
+      "chain": "unknown",
+      "address": "0x0",
+      "functions": []
+    },
+    {
+      "node_id": "GatewayZEVM",
+      "node_type": "bridge_component",
+      "chain": "unknown",
+      "address": "0x0",
+      "functions": []
+    },
+    {
+      "node_id": "GatewayEVM",
+      "node_type": "bridge_component",
+      "chain": "unknown",
+      "address": "0x0",
+      "functions": []
+    },
+    {
+      "node_id": "relayer",
+      "node_type": "external",
+      "chain": "unknown",
+      "address": "0x0",
+      "functions": []
+    }
+  ],
+  "edges": [
+    {
+      "edge_id": "e1",
+      "src": "bridge",
+      "dst": "user",
+      "label": "mint",
+      "token": "UNKNOWN",
+      "conditions": [],
+      "condition_objects": [],
+      "function_signature": "mint(address,uint256)"
+    },
+    {
+      "edge_id": "e2",
+      "src": "bridge",
+      "dst": "bridge",
+      "label": "verify",
+      "token": "UNKNOWN",
+      "conditions": [],
+      "condition_objects": [],
+      "function_signature": "approve(address,uint256)"
+    },
+    {
+      "edge_id": "e3",
+      "src": "bridge",
+      "dst": "bridge",
+      "label": "verify",
+      "token": "UNKNOWN",
+      "conditions": [],
+      "condition_objects": [],
+      "function_signature": "transfer(address,uint256)"
+    },
+    {
+      "edge_id": "e4",
+      "src": "bridge",
+      "dst": "bridge",
+      "label": "verify",
+      "token": "UNKNOWN",
+      "conditions": [],
+      "condition_objects": [],
+      "function_signature": "transferFrom(address,address,uint256)"
+    },
+    {
+      "edge_id": "e5",
+      "src": "bridge",
+      "dst": "bridge",
+      "label": "verify",
+      "token": "UNKNOWN",
+      "conditions": [],
+      "condition_objects": [],
+      "function_signature": "call(address,bytes,bool)"
+    },
+    {
+      "edge_id": "e6",
+      "src": "bridge",
+      "dst": "bridge",
+      "label": "verify",
+      "token": "UNKNOWN",
+      "conditions": [],
+      "condition_objects": [],
+      "function_signature": "execute(address,bytes,bool)"
+    }
+  ],
+  "invariants": [
+    {
+      "invariant_id": "mint_only_after_lock",
+      "category": "asset_conservation",
+      "description": "Minting on destination chain must be preceded by locking on source chain",
+      "predicate": "∀mint ∈ edges: ∃lock ∈ edges ∧ lock.timestamp < mint.timestamp",
+      "solidity_assertion": "require(lockedAmount[srcChainId][tx.origin] >= amount, \"No locked amount to mint\");",
+      "related_edges": [
+        "e1"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "no_double_mint",
+      "category": "uniqueness",
+      "description": "Same message cannot be used to mint tokens more than once",
+      "predicate": "∀mint1, mint2 ∈ edges: mint1.messageId = mint2.messageId ⇒ mint1 = mint2",
+      "solidity_assertion": "require(!processedMessages[messageId], \"Message already processed\");",
+      "related_edges": [
+        "e1"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "valid_sender_authorization",
+      "category": "authorization",
+      "description": "Mint operation must be authorized by valid sender signature",
+      "predicate": "∀mint ∈ edges: isValidSignature(mint.sender, mint.signature)",
+      "solidity_assertion": "require(verifySignature(sender, signature), \"Invalid sender signature\");",
+      "related_edges": [
+        "e1"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "bridge_balance_non_negative",
+      "category": "asset_conservation",
+      "description": "Bridge token balance should never be negative",
+      "predicate": "∀t ∈ time: bridgeBalance(t) ≥ 0",
+      "solidity_assertion": "assert(bridgeBalance >= 0, \"Bridge balance negative\");",
+      "related_edges": [
+        "e1",
+        "e3",
+        "e4"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "transfer_only_owner",
+      "category": "authorization",
+      "description": "Only token owner can initiate transfer",
+      "predicate": "∀transfer ∈ edges: transfer.sender = tokenOwner",
+      "solidity_assertion": "require(msg.sender == owner, \"Not token owner\");",
+      "related_edges": [
+        "e3"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "approve_only_owner",
+      "category": "authorization",
+      "description": "Only token owner can approve transfers",
+      "predicate": "∀approve ∈ edges: approve.sender = tokenOwner",
+      "solidity_assertion": "require(msg.sender == owner, \"Not token owner\");",
+      "related_edges": [
+        "e2"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "transfer_from_approved",
+      "category": "authorization",
+      "description": "transferFrom can only be called by approved address",
+      "predicate": "∀transferFrom ∈ edges: isApproved(transferFrom.sender, transferFrom.tokenId)",
+      "solidity_assertion": "require(isApprovedForAll(from, msg.sender) || getApproved(tokenId) == msg.sender, \"Not approved\");",
+      "related_edges": [
+        "e4"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "call_only_authorized",
+      "category": "authorization",
+      "description": "call operation must be authorized",
+      "predicate": "∀call ∈ edges: isAuthorized(call.sender)",
+      "solidity_assertion": "require(authorized[msg.sender], \"Not authorized\");",
+      "related_edges": [
+        "e5"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "execute_only_authorized",
+      "category": "authorization",
+      "description": "execute operation must be authorized",
+      "predicate": "∀execute ∈ edges: isAuthorized(execute.sender)",
+      "solidity_assertion": "require(authorized[msg.sender], \"Not authorized\");",
+      "related_edges": [
+        "e6"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "no_reentrancy",
+      "category": "authorization",
+      "description": "No reentrant calls during mint operation",
+      "predicate": "∀mint ∈ edges: ¬isReentrant(mint)",
+      "solidity_assertion": "require(!locked, \"Reentrant call\");",
+      "related_edges": [
+        "e1"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "mint_amount_positive",
+      "category": "asset_conservation",
+      "description": "Mint amount must be positive",
+      "predicate": "∀mint ∈ edges: mint.amount > 0",
+      "solidity_assertion": "require(amount > 0, \"Amount must be positive\");",
+      "related_edges": [
+        "e1"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "transfer_amount_positive",
+      "category": "asset_conservation",
+      "description": "Transfer amount must be positive",
+      "predicate": "∀transfer ∈ edges: transfer.amount > 0",
+      "solidity_assertion": "require(amount > 0, \"Amount must be positive\");",
+      "related_edges": [
+        "e3",
+        "e4"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "approve_amount_non_negative",
+      "category": "asset_conservation",
+      "description": "Approve amount must be non-negative",
+      "predicate": "∀approve ∈ edges: approve.amount ≥ 0",
+      "solidity_assertion": "require(amount >= 0, \"Amount must be non-negative\");",
+      "related_edges": [
+        "e2"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "call_target_exists",
+      "category": "authorization",
+      "description": "call target address must exist",
+      "predicate": "∀call ∈ edges: addressExists(call.target)",
+      "solidity_assertion": "require(target != address(0), \"Target address zero\");",
+      "related_edges": [
+        "e5"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "execute_target_exists",
+      "category": "authorization",
+      "description": "execute target address must exist",
+      "predicate": "∀execute ∈ edges: addressExists(execute.target)",
+      "solidity_assertion": "require(target != address(0), \"Target address zero\");",
+      "related_edges": [
+        "e6"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    }
+  ]
+}
