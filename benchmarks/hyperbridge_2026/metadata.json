@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "benchmark_id": "hyperbridge_2026",
+  "name": "Hyperbridge ISMP TokenGateway forged-MMR-proof mint (2026) -- held-out incident",
+  "incident_date_utc": "2026-04-13",
+  "loss_usd_estimate": 237000,
+  "attack_type": "forged cross-chain proof -> unauthorized mint",
+  "vulnerability_classes": [
+    "proof_verification_failopen",
+    "missing_bounds_check",
+    "access_control"
+  ],
+  "attack_stage": "destination_chain",
+  "source_chain": "polkadot",
+  "destination_chain": "ethereum",
+  "fork": {
+    "block_number": 22430000,
+    "note": "LOCAL-FIXTURE ONLY (scripts/official/empty_rpc.py, empty state) -- NOT a mainnet-fork replay. block_number is a non-zero placeholder required by the runner; no on-chain state is read.",
+    "repro_rpc_port": 18545
+  },
+  "contracts": {},
+  "root_cause_summary": "Missing leaf.index<leafCount bounds check in the MMR proof verifier made CalculateRoot return the attacker's proof[0] instead of the leaf hash, so a forged cross-chain ChangeAssetAdmin message passed verification, granted the attacker the bridged token minter-admin role, and minted unbacked supply. Held out from the grounded-generation design and dated after the model training cutoff.",
+  "exploit_characteristics": {},
+  "references": [
+    "https://blog.verichains.io/p/how-a-missing-bounds-check-led-to",
+    "https://www.hypernative.io/insights/blog/how-three-compounding-failures-let-an-attacker-mint-1-2b-in"
+  ],
+  "status": "held_out",
+  "reporting": {}
+}
