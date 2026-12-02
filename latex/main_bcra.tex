@@ -542,7 +542,7 @@ To measure what a single-chain fuzzer reaches under the same criterion, we evalu
 
 \begin{figure}[pos=t,belowcap=4pt]
 \centering
-\includegraphics[width=\linewidth]{fig_rq2_reconstruction.png}
+\includegraphics[width=0.6\linewidth]{fig_rq2_reconstruction.png}
 \caption{Valid-exploit runs out of 20 on each on-chain incident under Definition~\ref{def:valid} (300\,s budget, empty chain state). BridgeSentry uses random seeds (Table~\ref{tab:seven}); the single-chain fuzzer ItyFuzz is pinned to attacker-account callers (Table~\ref{tab:ityfuzz}). ItyFuzz reaches only the three incidents with an unpermissioned destination entry point and misses the four whose release requires the relayer or keeper identity or a structured payload.}
 \label{fig:rq2recon}
 \end{figure} The closest cross-chain work, BridgeFuzz~\citep{winkler2026bridgefuzz}, cannot enter Table~\ref{tab:ityfuzz} as a same-fixture baseline: it fuzzes its own prototype bridge, which is not configurable to our fixtures, and judges traces by oracle alerts without a patched-variant control (Section~\ref{sec:related}). We therefore compare it at the level of the criterion. We stood up its public artifact and ran its fuzzer; it executes the source chain, the relayers, and the destination chain together and flags balance inconsistencies as assertion failures, but with no net-gain or replay criterion and no fixed variant on which a reported bug is absent, so an alert is not a validated exploit. On Qubit, the one incident both works cover, BridgeSentry reconstructs a valid exploit whose paired patched variant gains nothing, whereas BridgeFuzz's oracle would raise an alert it cannot validate. This is the oracle gap of Section~\ref{sec:intro}, shown against a running cross-chain fuzzer rather than only argued.
@@ -616,7 +616,7 @@ Ungrounded seeds did not outperform random seeds on either incident that leaves 
 
 \begin{figure}[pos=t,belowcap=4pt]
 \centering
-\includegraphics[width=\linewidth]{fig_seed_resolution.png}
+\includegraphics[width=0.6\linewidth]{fig_seed_resolution.png}
 \caption{Scenario actions that the harness resolves to a callable fixture function, ungrounded (left bar) against grounded (right bar) generation, per incident in the no-retrieval regime. Ungrounded generation, with no code of the target in the prompt, leaves 21 to 76\% of actions unresolved (contract, function, or argument names the model had to guess); grounded generation, with the source, the ABIs, and the deployment in the prompt and a seed compiler that encodes the actions, resolves every one.}
 \label{fig:seedres}
 \end{figure} No ungrounded seed set contained the sequence of FEG SmartBridge messages or the PolyNetwork keeper method of the documented exploits. This campaign therefore measures what the ungrounded channel delivers rather than what the model can infer. It also left two leakage channels uncontrolled. Module~1 sent the fixture sources with their comments, some of which state the flaw, to the same model, in separate requests, to extract the graph and the invariants that the seed-generation prompt then contained; and the system prompt of seed generation listed the names of past bridge exploits, among them PolyNetwork and FEG. Neither produced a benefit, and grounded generation removes both.
