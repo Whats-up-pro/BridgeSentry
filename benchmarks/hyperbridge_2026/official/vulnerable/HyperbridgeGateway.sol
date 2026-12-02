@@ -66,14 +66,17 @@ struct MmrLeaf {
 }
 
 /// Faithful minimal model of Polytope Labs solidity-merkle-trees
-/// MerkleMountainRange.CalculateRoot, reduced to the two observable code paths
-/// the April 2026 Hyperbridge exploit turned on (Verichains PoC
+/// MerkleMountainRange.CalculateRoot, reduced to the code paths the April 2026
+/// Hyperbridge exploit turned on (Verichains PoC
 /// test_MerkleMountainRange_InconsistentBehavior):
 ///   - a correct single-leaf tree (leafCount==1, leaf.index==0) returns the
 ///     leaf hash, so the root is bound to the message;
-///   - any other case falls through to the general peak-bagging path, where an
-///     out-of-range leaf index matches no subtree leaf and proof[0] is taken
-///     verbatim as the peak root; the leaf hash is then never used.
+///   - an OUT-OF-RANGE leaf index (leaf.index >= leafCount) matches no subtree
+///     leaf, so the general peak-bagging path pushes the next proof element as
+///     the peak root and returns it verbatim; the leaf hash is never used. This
+///     is the fail-open the attacker exploited (leaf.index=1, leafCount=1);
+///   - an in-range leaf binds the computed root to the leaf hash, so a forged
+///     leaf cannot match a committed root.
 library MerkleMountainRange {
     function calculateRoot(bytes32[] memory proof, MmrLeaf memory leaf, uint256 leafCount)
         internal
@@ -83,8 +86,11 @@ library MerkleMountainRange {
         if (leafCount == 1 && leaf.index == 0) {
             return leaf.hash;
         }
-        require(proof.length >= 1, "empty proof");
-        return proof[0];
+        if (leaf.index >= leafCount) {
+            require(proof.length >= 1, "empty proof");
+            return proof[0];
+        }
+        return keccak256(abi.encodePacked(leaf.hash, proof.length > 0 ? proof[0] : bytes32(0)));
     }
 }
 

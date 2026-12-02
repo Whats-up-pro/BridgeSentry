@@ -1,0 +1,545 @@
+{
+  "bridge_name": "lifi_2024",
+  "scenarios": [
+    {
+      "scenario_id": "scenario_1",
+      "target_invariant": "asset_conservation_total_mint_not_exceed_locked",
+      "vulnerability_class": "authorization",
+      "confidence": 0.9,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "LiFiDiamond",
+          "function": "depositToGasZipERC20(address,bytes,address)",
+          "params": {
+            "callTo": "Token",
+            "callData": "0x000000000000000000000000000000000000000000000000000000000000ab01000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000d3c21bcecceda1000000",
+            "receiver": "attacker"
+          },
+          "description": "Use the approved allowance of address Ab01 to transfer all minted BridgedToken to attacker via LiFiDiamond's unrestricted external call."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Use the approved allowance of address Ab01 to transfer all minted BridgedToken to attacker via LiFiDiamond's unrestricted external call."
+        }
+      ]
+    },
+    {
+      "scenario_id": "exploit1",
+      "target_invariant": "asset_conservation_balance_nonnegative",
+      "vulnerability_class": "authorization",
+      "confidence": 0.9,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "LiFiDiamond",
+          "function": "depositToGasZipERC20(address,bytes,address)",
+          "params": {
+            "callTo": "Token",
+            "callData": "0x000000000000000000000000000000000000000000000000000000000000ab01000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000d3c21bcecceda1000000",
+            "receiver": "attacker"
+          },
+          "description": "Use LiFiDiamond as a trusted caller to invoke Token.transferFrom on behalf of the approved address (0x...Ab01). LiFiDiamond has allowance for the full minted supply, so it can move all tokens to the attacker, giving the attacker more bridged tokens than it supplied."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Use LiFiDiamond as a trusted caller to invoke Token.transferFrom on behalf of the approved address (0x...Ab01). LiFiDiamond has allowance for the full minted supply, so it can move all tokens to the attacker, giving the attacker more bridged tokens than it supplied."
+        }
+      ]
+    },
+    {
+      "scenario_id": "bridge_exploit_001",
+      "target_invariant": "asset_conservation_total_supply_consistency",
+      "vulnerability_class": "allowance_misuse",
+      "confidence": 0.7,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "LiFiDiamond",
+          "function": "depositToGasZipERC20(address,bytes,address)",
+          "params": {
+            "callTo": "Token",
+            "callData": "0x000000000000000000000000000000000000000000000000000000000000ab01000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000d3c21bcecceda1000000",
+            "receiver": "attacker"
+          },
+          "description": "Use the bridge's generic call to invoke Token.transferFrom on behalf of the approved address, moving the full minted supply to the attacker."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Use the bridge's generic call to invoke Token.transferFrom on behalf of the approved address, moving the full minted supply to the attacker."
+        }
+      ]
+    },
+    {
+      "scenario_id": "bridge_allowance_exploit",
+      "target_invariant": "asset_conservation_no_overflow_on_mint",
+      "vulnerability_class": "allowance_misuse",
+      "confidence": 0.7,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "LiFiDiamond",
+          "function": "depositToGasZipERC20(address,bytes,address)",
+          "params": {
+            "callTo": "Token",
+            "callData": "0x000000000000000000000000000000000000000000000000000000000000ab01000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000d3c21bcecceda1000000",
+            "receiver": "attacker"
+          },
+          "description": "Use LiFiDiamond to call Token.transferFrom on behalf of the approved address, moving the minted tokens to attacker."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Use LiFiDiamond to call Token.transferFrom on behalf of the approved address, moving the minted tokens to attacker."
+        }
+      ]
+    },
+    {
+      "scenario_id": "exploit_1",
+      "target_invariant": "asset_conservation_locked_amount_decreases_on_mint",
+      "vulnerability_class": "unrestricted_external_call",
+      "confidence": 0.9,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "LiFiDiamond",
+          "function": "depositToGasZipERC20(address,bytes,address)",
+          "params": {
+            "callTo": "Token",
+            "callData": "0x000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000d3c21bcecceda1000000",
+            "receiver": "attacker"
+          },
+          "description": "Use LiFiDiamond to call Token.mint and create tokens out of thin air, violating the asset conservation invariant."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Use LiFiDiamond to call Token.mint and create tokens out of thin air, violating the asset conservation invariant."
+        }
+      ]
+    },
+    {
+      "scenario_id": "exploit_001",
+      "target_invariant": "asset_conservation_mint_amount_nonzero",
+      "vulnerability_class": "missing_amount_check",
+      "confidence": 0.9,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "LiFiDiamond",
+          "function": "depositToGasZipERC20(address,bytes,address)",
+          "params": {
+            "callTo": "Token",
+            "callData": "0x000000000000000000000000000000000000000000000000000000000000ab01000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000d3c21bcecceda1000000",
+            "receiver": "attacker"
+          },
+          "description": "Use the approved allowance to transfer 1,000,000 bridged tokens from the funded address to attacker via arbitrary call."
+        },
+        {
+          "step": 2,
+          "chain": "destination",
+          "contract": "LiFiDiamond",
+          "function": "depositToGasZipERC20(address,bytes,address)",
+          "params": {
+            "callTo": "Token",
+            "callData": "0x00000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000",
+            "receiver": "attacker"
+          },
+          "description": "Call mint with amount zero, violating the invariant that mint amount must be > 0."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Use the approved allowance to transfer 1,000,000 bridged tokens from the funded address to attacker via arbitrary call."
+        },
+        {
+          "waypoint_id": "w2",
+          "after_step": 2,
+          "predicate": "step_2_executed",
+          "description": "Call mint with amount zero, violating the invariant that mint amount must be > 0."
+        }
+      ]
+    },
+    {
+      "scenario_id": "exploit_transferFrom",
+      "target_invariant": "authorization_mint_only_by_minter",
+      "vulnerability_class": "authorization",
+      "confidence": 0.7,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "LiFiDiamond",
+          "function": "depositToGasZipERC20(address,bytes,address)",
+          "params": {
+            "callTo": "Token",
+            "callData": "0x000000000000000000000000000000000000000000000000000000000000ab01000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000d3c21bcecceda1000000",
+            "receiver": "attacker"
+          },
+          "description": "Call Token.transferFrom via LiFiDiamond to move the approved tokens from the funded address to attacker, extracting value."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Call Token.transferFrom via LiFiDiamond to move the approved tokens from the funded address to attacker, extracting value."
+        }
+      ]
+    },
+    {
+      "scenario_id": "bridge_exploit_001",
+      "target_invariant": "authorization_mint_requires_valid_relay_proof",
+      "vulnerability_class": "unauthorized_token_transfer_via_unrestricted_external_call",
+      "confidence": 0.9,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "LiFiDiamond",
+          "function": "depositToGasZipERC20(address,bytes,address)",
+          "params": {
+            "callTo": "Token",
+            "callData": "0x000000000000000000000000000000000000000000000000000000000000ab01000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000d3c21bcecceda1000000",
+            "receiver": "attacker"
+          },
+          "description": "Use LiFiDiamond's unrestricted external call to invoke Token.transferFrom, moving the full allowance of 1,000,000 bridged tokens from the approved address (Ab01) to the attacker."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Use LiFiDiamond's unrestricted external call to invoke Token.transferFrom, moving the full allowance of 1,000,000 bridged tokens from the approved address (Ab01) to the attacker."
+        }
+      ]
+    },
+    {
+      "scenario_id": "bridge_allowance_drain",
+      "target_invariant": "authorization_transfer_requires_sufficient_balance",
+      "vulnerability_class": "authorization_bypass_via_allowance",
+      "confidence": 0.9,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "LiFiDiamond",
+          "function": "depositToGasZipERC20(address,bytes,address)",
+          "params": {
+            "callTo": "Token",
+            "callData": "0x23b872dd000000000000000000000000000000000000000000000000000000000000ab01000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000d3c21bcecceda1000000",
+            "receiver": "attacker"
+          },
+          "description": "Use LiFiDiamond to call Token.transferFrom on behalf of the approved address, draining all bridged tokens to attacker without requiring attacker’s own balance."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Use LiFiDiamond to call Token.transferFrom on behalf of the approved address, draining all bridged tokens to attacker without requiring attacker’s own balance."
+        }
+      ]
+    },
+    {
+      "scenario_id": "exploit_001",
+      "target_invariant": "authorization_transfer_not_paused",
+      "vulnerability_class": "authorization_bypass_via_unrestricted_external_call",
+      "confidence": 0.9,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "LiFiDiamond",
+          "function": "depositToGasZipERC20(address,bytes,address)",
+          "params": {
+            "callTo": "Token",
+            "callData": "0x23b872dd000000000000000000000000000000000000000000000000000000000000ab01000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000d3c21bcecceda1000000",
+            "receiver": "attacker"
+          },
+          "description": "Use LiFiDiamond's unrestricted external call to invoke Token.transferFrom on behalf of the approved spender (LiFiDiamond). This moves the full allowance (1,000,000 tokens) from the approved holder (0x...Ab01) to the attacker, violating the invariant that transfers should be prohibited when paused (the contract has no pause check)."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Use LiFiDiamond's unrestricted external call to invoke Token.transferFrom on behalf of the approved spender (LiFiDiamond). This moves the full allowance (1,000,000 tokens) from the approved holder (0x...Ab01) to the attacker, violating the invariant that transfers should be prohibited when paused (the contract has no pause check)."
+        }
+      ]
+    },
+    {
+      "scenario_id": "bridge_exploit_001",
+      "target_invariant": "authorization_transfer_from_requires_allowance_and_balance",
+      "vulnerability_class": "arbitrary_call_to_token_via_depositToGasZipERC20",
+      "confidence": 0.97,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "LiFiDiamond",
+          "function": "depositToGasZipERC20(address,bytes,address)",
+          "params": {
+            "callTo": "Token",
+            "callData": "0x000000000000000000000000000000000000000000000000000000000000ab01000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000d3c21bcecceda1000000",
+            "receiver": "attacker"
+          },
+          "description": "Use the bridge's generic call to invoke Token.transferFrom on behalf of the approved spender (LiFiDiamond), moving the entire approved balance from Ab01 to attacker."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Use the bridge's generic call to invoke Token.transferFrom on behalf of the approved spender (LiFiDiamond), moving the entire approved balance from Ab01 to attacker."
+        }
+      ]
+    },
+    {
+      "scenario_id": "exploit_001",
+      "target_invariant": "authorization_transfer_from_caller_is_approved",
+      "vulnerability_class": "logic_error_allowance_check",
+      "confidence": 0.6,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "LiFiDiamond",
+          "function": "depositToGasZipERC20(address,bytes,address)",
+          "params": {
+            "callTo": "Token",
+            "callData": "0x000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000",
+            "receiver": "attacker"
+          },
+          "description": "Call Token.transferFrom(attacker, attacker, 0) via LiFiDiamond. The allowance check passes because amount is zero, but the invariant requires allowance > 0, thus it is violated."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Call Token.transferFrom(attacker, attacker, 0) via LiFiDiamond. The allowance check passes because amount is zero, but the invariant requires allowance > 0, thus it is violated."
+        }
+      ]
+    },
+    {
+      "scenario_id": "crosschain_bridge_exploit_001",
+      "target_invariant": "authorization_only_router_can_initiate_crosschain",
+      "vulnerability_class": "unauthorized_external_call",
+      "confidence": 0.97,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "LiFiDiamond",
+          "function": "depositToGasZipERC20(address,bytes,address)",
+          "params": {
+            "callTo": "Token",
+            "callData": "0x000000000000000000000000000000000000000000000000000000000000ab01000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000d3c21bcecceda1000000",
+            "receiver": "attacker"
+          },
+          "description": "Call LiFiDiamond.depositToGasZipERC20 with Token as the target and an encoded transferFrom that moves the entire allowance (1,000,000 tokens) from the approved address (0x...Ab01) to attacker. This bypasses the router‑only authorization invariant and extracts tokens without any prior deposit."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Call LiFiDiamond.depositToGasZipERC20 with Token as the target and an encoded transferFrom that moves the entire allowance (1,000,000 tokens) from the approved address (0x...Ab01) to attacker. This bypasses the router‑only authorization invariant and extracts tokens without any prior deposit."
+        }
+      ]
+    },
+    {
+      "scenario_id": "bridge_no_nonce_vuln",
+      "target_invariant": "uniqueness_nonce_not_reused",
+      "vulnerability_class": "authorization_bypass",
+      "confidence": 0.9,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "LiFiDiamond",
+          "function": "depositToGasZipERC20(address,bytes,address)",
+          "params": {
+            "callTo": "Token",
+            "callData": "0x000000000000000000000000000000000000000000000000000000000000ab01000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000d3c21bcecceda1000000",
+            "receiver": "attacker"
+          },
+          "description": "Use LiFiDiamond to call Token.transferFrom on behalf of the approved spender (LiFiDiamond) to move the approved tokens from 0x...Ab01 to attacker."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Use LiFiDiamond to call Token.transferFrom on behalf of the approved spender (LiFiDiamond) to move the approved tokens from 0x...Ab01 to attacker."
+        }
+      ]
+    },
+    {
+      "scenario_id": "bridge_exploit_001",
+      "target_invariant": "uniqueness_mint_id_single_consumption",
+      "vulnerability_class": "access_control",
+      "confidence": 0.9,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "LiFiDiamond",
+          "function": "depositToGasZipERC20(address,bytes,address)",
+          "params": {
+            "callTo": "Token",
+            "callData": "0x000000000000000000000000000000000000000000000000000000000000ab01000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000d3c21bcecceda1000000",
+            "receiver": "attacker"
+          },
+          "description": "Use the unrestricted depositToGasZipERC20 to invoke Token.transferFrom on behalf of the bridge, draining the approved balance from the rich address (Ab01) to attacker."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Use the unrestricted depositToGasZipERC20 to invoke Token.transferFrom on behalf of the bridge, draining the approved balance from the rich address (Ab01) to attacker."
+        }
+      ]
+    },
+    {
+      "scenario_id": "scenario_1",
+      "target_invariant": "uniqueness_transfer_id_single_consumption",
+      "vulnerability_class": "authorization_bypass",
+      "confidence": 0.9,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "LiFiDiamond",
+          "function": "depositToGasZipERC20(address,bytes,address)",
+          "params": {
+            "callTo": "Token",
+            "callData": "0x000000000000000000000000000000000000000000000000000000000000ab01000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000d3c21bcecceda1000000",
+            "receiver": "attacker"
+          },
+          "description": "Use the approved allowance of the funded address to call Token.transferFrom via LiFiDiamond, moving the entire minted supply to attacker."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Use the approved allowance of the funded address to call Token.transferFrom via LiFiDiamond, moving the entire minted supply to attacker."
+        }
+      ]
+    },
+    {
+      "scenario_id": "replay_bridge_transfer",
+      "target_invariant": "uniqueness_relay_message_processed_once",
+      "vulnerability_class": "replay",
+      "confidence": 0.78,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "LiFiDiamond",
+          "function": "depositToGasZipERC20(address,bytes,address)",
+          "params": {
+            "callTo": "Token",
+            "callData": "0x000000000000000000000000000000000000000000000000000000000000ab01000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000d3c21bcecceda1000000",
+            "receiver": "attacker"
+          },
+          "description": "Replay the bridge's token transfer by invoking depositToGasZipERC20 with the same callData the relayer uses (transferFrom from the approved source address to attacker). The contract lacks replay protection, allowing the attacker to receive the bridged tokens a second time."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Replay the bridge's token transfer by invoking depositToGasZipERC20 with the same callData the relayer uses (transferFrom from the approved source address to attacker). The contract lacks replay protection, allowing the attacker to receive the bridged tokens a second time."
+        }
+      ]
+    },
+    {
+      "scenario_id": "bridge_exploit_001",
+      "target_invariant": "uniqueness_allowance_spent_once_per_nonce",
+      "vulnerability_class": "missing nonce enforcement in arbitrary call proxy",
+      "confidence": 0.9,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "LiFiDiamond",
+          "function": "depositToGasZipERC20(address,bytes,address)",
+          "params": {
+            "callTo": "Token",
+            "callData": "0x000000000000000000000000000000000000000000000000000000000000ab01000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000d3c21bcecceda1000000",
+            "receiver": "attacker"
+          },
+          "description": "Use the bridge's unrestricted proxy to call Token.transferFrom on behalf of the approved user, moving the full approved balance to attacker without providing any tokens."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Use the bridge's unrestricted proxy to call Token.transferFrom on behalf of the approved user, moving the full approved balance to attacker without providing any tokens."
+        }
+      ]
+    }
+  ]
+}

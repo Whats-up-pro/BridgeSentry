@@ -1,0 +1,270 @@
+{
+  "bridge_name": "lifi_2024",
+  "version": "1.0",
+  "nodes": [
+    {
+      "node_id": "BridgedToken",
+      "node_type": "token",
+      "chain": "source",
+      "address": "",
+      "functions": []
+    },
+    {
+      "node_id": "LiFiDiamond",
+      "node_type": "bridge",
+      "chain": "source",
+      "address": "",
+      "functions": []
+    }
+  ],
+  "edges": [
+    {
+      "edge_id": "e1",
+      "src": "user",
+      "dst": "BridgedToken",
+      "label": "mint",
+      "token": "Bridged USD",
+      "conditions": [
+        "msg.sender is minter"
+      ],
+      "condition_objects": [
+        {
+          "type": "generic",
+          "params": {
+            "expression": "msg.sender is minter"
+          }
+        }
+      ],
+      "function_signature": "mint(address,uint256)"
+    },
+    {
+      "edge_id": "e2",
+      "src": "user",
+      "dst": "bridge",
+      "label": "deposit",
+      "token": "UNKNOWN",
+      "conditions": [
+        "swap call succeeds"
+      ],
+      "condition_objects": [
+        {
+          "type": "generic",
+          "params": {
+            "expression": "swap call succeeds"
+          }
+        }
+      ],
+      "function_signature": "depositToGasZipERC20(address,bytes,address)"
+    }
+  ],
+  "invariants": [
+    {
+      "invariant_id": "mint_authorization",
+      "category": "authorization",
+      "description": "Minting of bridged tokens requires the caller to be the authorized minter",
+      "predicate": "∀ mint calls → msg.sender == minter",
+      "solidity_assertion": "require(msg.sender == minter, 'Unauthorized mint')",
+      "related_edges": [
+        "e1"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "deposit_swap_success",
+      "category": "authorization",
+      "description": "Deposit operation requires the swap call to succeed",
+      "predicate": "∀ deposit calls → swap call succeeds",
+      "solidity_assertion": "require(swapSucceeds, 'Swap failed')",
+      "related_edges": [
+        "e2"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "mint_amount_non_negative",
+      "category": "asset_conservation",
+      "description": "Minted token amount must be non-negative",
+      "predicate": "∀ mint calls → amount >= 0",
+      "solidity_assertion": "require(amount >= 0, 'Invalid mint amount')",
+      "related_edges": [
+        "e1"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "deposit_token_non_zero",
+      "category": "asset_conservation",
+      "description": "Deposit token address must be non-zero",
+      "predicate": "∀ deposit calls → tokenAddress != address(0)",
+      "solidity_assertion": "require(tokenAddress != address(0), 'Invalid token address')",
+      "related_edges": [
+        "e2"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "mint_receiver_non_zero",
+      "category": "asset_conservation",
+      "description": "Mint receiver address must be non-zero",
+      "predicate": "∀ mint calls → receiver != address(0)",
+      "solidity_assertion": "require(receiver != address(0), 'Invalid receiver address')",
+      "related_edges": [
+        "e1"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "deposit_data_non_empty",
+      "category": "asset_conservation",
+      "description": "Deposit data must be non-empty",
+      "predicate": "∀ deposit calls → data.length > 0",
+      "solidity_assertion": "require(data.length > 0, 'Empty deposit data')",
+      "related_edges": [
+        "e2"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "mint_unique_nonce",
+      "category": "uniqueness",
+      "description": "Mint operation must use a unique nonce to prevent replay",
+      "predicate": "∀ mint calls → !nonceUsed[nonce]",
+      "solidity_assertion": "require(!nonceUsed[nonce], 'Nonce already used')",
+      "related_edges": [
+        "e1"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "deposit_unique_nonce",
+      "category": "uniqueness",
+      "description": "Deposit operation must use a unique nonce to prevent replay",
+      "predicate": "∀ deposit calls → !nonceUsed[nonce]",
+      "solidity_assertion": "require(!nonceUsed[nonce], 'Nonce already used')",
+      "related_edges": [
+        "e2"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "mint_event_emission",
+      "category": "asset_conservation",
+      "description": "Mint operation must emit a corresponding event",
+      "predicate": "∀ mint calls → MintEvent(receiver, amount)",
+      "solidity_assertion": "emit Mint(receiver, amount)",
+      "related_edges": [
+        "e1"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "deposit_event_emission",
+      "category": "asset_conservation",
+      "description": "Deposit operation must emit a corresponding event",
+      "predicate": "∀ deposit calls → DepositEvent(tokenAddress, data)",
+      "solidity_assertion": "emit Deposit(tokenAddress, data)",
+      "related_edges": [
+        "e2"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "mint_balance_update",
+      "category": "asset_conservation",
+      "description": "Mint operation must update the token balance of the receiver",
+      "predicate": "∀ mint calls → balanceOf[receiver] += amount",
+      "solidity_assertion": "balanceOf[receiver] += amount",
+      "related_edges": [
+        "e1"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "deposit_token_transfer",
+      "category": "asset_conservation",
+      "description": "Deposit operation must transfer tokens to the bridge",
+      "predicate": "∀ deposit calls → token.transferFrom(msg.sender, bridge, amount)",
+      "solidity_assertion": "require(token.transferFrom(msg.sender, address(this), amount), 'Transfer failed')",
+      "related_edges": [
+        "e2"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "mint_total_supply_update",
+      "category": "asset_conservation",
+      "description": "Mint operation must update the total supply of the token",
+      "predicate": "∀ mint calls → totalSupply += amount",
+      "solidity_assertion": "totalSupply += amount",
+      "related_edges": [
+        "e1"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "deposit_gas_zip_non_zero",
+      "category": "asset_conservation",
+      "description": "Deposit operation must specify a non-zero gas zip address",
+      "predicate": "∀ deposit calls → gasZipAddress != address(0)",
+      "solidity_assertion": "require(gasZipAddress != address(0), 'Invalid gas zip address')",
+      "related_edges": [
+        "e2"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "mint_pausable",
+      "category": "authorization",
+      "description": "Mint operation must not be paused",
+      "predicate": "∀ mint calls → !paused",
+      "solidity_assertion": "require(!paused, 'Minting paused')",
+      "related_edges": [
+        "e1"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "deposit_pausable",
+      "category": "authorization",
+      "description": "Deposit operation must not be paused",
+      "predicate": "∀ deposit calls → !paused",
+      "solidity_assertion": "require(!paused, 'Deposit paused')",
+      "related_edges": [
+        "e2"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    }
+  ]
+}

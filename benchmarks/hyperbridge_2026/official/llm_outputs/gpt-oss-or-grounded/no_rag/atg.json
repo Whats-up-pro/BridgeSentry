@@ -1,0 +1,320 @@
+{
+  "bridge_name": "hyperbridge_2026",
+  "version": "1.0",
+  "nodes": [
+    {
+      "node_id": "BridgedDOT",
+      "node_type": "contract",
+      "chain": "source",
+      "address": "",
+      "functions": []
+    },
+    {
+      "node_id": "Host",
+      "node_type": "contract",
+      "chain": "source",
+      "address": "",
+      "functions": []
+    },
+    {
+      "node_id": "TokenGatewayHost",
+      "node_type": "contract",
+      "chain": "source",
+      "address": "",
+      "functions": []
+    }
+  ],
+  "edges": [
+    {
+      "edge_id": "e1",
+      "src": "msg.sender (admin)",
+      "dst": "to (address)",
+      "label": "mint",
+      "token": "BridgedDOT",
+      "conditions": [
+        "require(msg.sender == admin)"
+      ],
+      "condition_objects": [
+        {
+          "type": "generic",
+          "params": {
+            "expression": "require(msg.sender == admin)"
+          }
+        }
+      ],
+      "function_signature": "mint(address,uint256)"
+    },
+    {
+      "edge_id": "e2",
+      "src": "msg.sender",
+      "dst": "to",
+      "label": "transfer",
+      "token": "BridgedDOT",
+      "conditions": [
+        "require(balanceOf[msg.sender] >= amount)"
+      ],
+      "condition_objects": [
+        {
+          "type": "balance",
+          "params": {
+            "expression": "require(balanceOf[msg.sender] >= amount)"
+          }
+        }
+      ],
+      "function_signature": "transfer(address,uint256)"
+    },
+    {
+      "edge_id": "e3",
+      "src": "from",
+      "dst": "to",
+      "label": "transferFrom",
+      "token": "BridgedDOT",
+      "conditions": [
+        "require(allowance[from][msg.sender] >= amount)",
+        "require(balanceOf[from] >= amount)"
+      ],
+      "condition_objects": [
+        {
+          "type": "balance",
+          "params": {
+            "expression": "require(allowance[from][msg.sender] >= amount)"
+          }
+        },
+        {
+          "type": "balance",
+          "params": {
+            "expression": "require(balanceOf[from] >= amount)"
+          }
+        }
+      ],
+      "function_signature": "transferFrom(address,address,uint256)"
+    }
+  ],
+  "invariants": [
+    {
+      "invariant_id": "asset_conservation_total_supply_consistency",
+      "category": "asset_conservation",
+      "description": "The totalSupply variable must always equal the sum of all account balances.",
+      "predicate": "totalSupply == Σ_{a∈accounts} balanceOf[a]",
+      "solidity_assertion": "assert(totalSupply == _sumBalances()); // _sumBalances() iterates over all accounts",
+      "related_edges": [
+        "e1",
+        "e2",
+        "e3"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "asset_conservation_mint_increases_total_supply",
+      "category": "asset_conservation",
+      "description": "Calling mint must increase totalSupply by exactly the minted amount.",
+      "predicate": "old(totalSupply) + amount == new(totalSupply)",
+      "solidity_assertion": "assert(totalSupply == oldTotalSupply + amount);",
+      "related_edges": [
+        "e1"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "asset_conservation_transfer_preserves_total_supply",
+      "category": "asset_conservation",
+      "description": "A standard transfer must not change the totalSupply of the token.",
+      "predicate": "old(totalSupply) == new(totalSupply)",
+      "solidity_assertion": "assert(totalSupply == oldTotalSupply);",
+      "related_edges": [
+        "e2"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "asset_conservation_no_negative_balance",
+      "category": "asset_conservation",
+      "description": "After any operation, no account balance may become negative.",
+      "predicate": "∀ a: balanceOf[a] >= 0",
+      "solidity_assertion": "assert(balanceOf[msg.sender] >= 0 && balanceOf[to] >= 0);",
+      "related_edges": [
+        "e2",
+        "e3"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "asset_conservation_balance_sum_equals_total_after_mint",
+      "category": "asset_conservation",
+      "description": "After mint, the sum of balances must equal the new totalSupply.",
+      "predicate": "old(totalSupply) + amount == Σ balanceAfter",
+      "solidity_assertion": "assert(totalSupply == _sumBalances());",
+      "related_edges": [
+        "e1"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "authorization_mint_only_admin",
+      "category": "authorization",
+      "description": "Only the admin address may invoke the mint function.",
+      "predicate": "msg.sender == admin",
+      "solidity_assertion": "require(msg.sender == admin, \"Only admin can mint\");",
+      "related_edges": [
+        "e1"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "authorization_transfer_balance_check",
+      "category": "authorization",
+      "description": "A transfer must only succeed when the sender has at least the requested amount.",
+      "predicate": "balanceOf[msg.sender] >= amount",
+      "solidity_assertion": "require(balanceOf[msg.sender] >= amount, \"Insufficient balance\");",
+      "related_edges": [
+        "e2"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "authorization_transferFrom_allowance_check",
+      "category": "authorization",
+      "description": "transferFrom requires that the caller is approved for at least the transferred amount.",
+      "predicate": "allowance[from][msg.sender] >= amount",
+      "solidity_assertion": "require(allowance[from][msg.sender] >= amount, \"Allowance too low\");",
+      "related_edges": [
+        "e3"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "authorization_transferFrom_balance_check",
+      "category": "authorization",
+      "description": "transferFrom also requires that the source account holds enough tokens.",
+      "predicate": "balanceOf[from] >= amount",
+      "solidity_assertion": "require(balanceOf[from] >= amount, \"Source balance too low\");",
+      "related_edges": [
+        "e3"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "authorization_transfer_caller_is_sender",
+      "category": "authorization",
+      "description": "For a direct transfer, the caller must be the token holder (msg.sender == from).",
+      "predicate": "msg.sender == from",
+      "solidity_assertion": "require(msg.sender == from, \"Caller must be token holder\");",
+      "related_edges": [
+        "e2"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "authorization_mint_nonzero_amount",
+      "category": "authorization",
+      "description": "Minting zero tokens is prohibited.",
+      "predicate": "amount > 0",
+      "solidity_assertion": "require(amount > 0, \"Mint amount must be > 0\");",
+      "related_edges": [
+        "e1"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "uniqueness_mint_nonce_unique",
+      "category": "uniqueness",
+      "description": "Each mint operation must be associated with a unique nonce that has not been used before.",
+      "predicate": "processedMint[nonce] == false",
+      "solidity_assertion": "require(!processedMint[nonce], \"Mint nonce already used\"); processedMint[nonce] = true;",
+      "related_edges": [
+        "e1"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "uniqueness_transfer_nonce_unique",
+      "category": "uniqueness",
+      "description": "Each transfer must be processed at most once, identified by a unique transfer hash.",
+      "predicate": "processedTransfer[txHash] == false",
+      "solidity_assertion": "require(!processedTransfer[txHash], \"Transfer already processed\"); processedTransfer[txHash] = true;",
+      "related_edges": [
+        "e2"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "uniqueness_no_replay_of_mint",
+      "category": "uniqueness",
+      "description": "A mint transaction cannot be replayed after it has been executed.",
+      "predicate": "processedMint[txHash] == false",
+      "solidity_assertion": "require(!processedMint[txHash], \"Mint replay detected\"); processedMint[txHash] = true;",
+      "related_edges": [
+        "e1"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "uniqueness_transfer_event_emitted_once",
+      "category": "uniqueness",
+      "description": "Exactly one Transfer event must be emitted per successful transfer.",
+      "predicate": "eventCount[txHash] == 1",
+      "solidity_assertion": "assert(eventCount[txHash] == 1); // eventCount incremented in the Transfer event",
+      "related_edges": [
+        "e2",
+        "e3"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "uniqueness_allowance_decrement_once",
+      "category": "uniqueness",
+      "description": "When transferFrom succeeds, the allowance is decreased exactly by the transferred amount, never more.",
+      "predicate": "newAllowance == oldAllowance - amount",
+      "solidity_assertion": "assert(allowance[from][msg.sender] == oldAllowance - amount);",
+      "related_edges": [
+        "e3"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "uniqueness_balance_update_atomic",
+      "category": "uniqueness",
+      "description": "Balance updates for sender and receiver in a transfer must occur atomically; no intermediate state where totalSupply changes.",
+      "predicate": "newTotalSupply == oldTotalSupply && newBalanceSender == oldBalanceSender - amount && newBalanceReceiver == oldBalanceReceiver + amount",
+      "solidity_assertion": "assert(totalSupply == oldTotalSupply && balanceOf[msg.sender] == oldSenderBal - amount && balanceOf[to] == oldReceiverBal + amount);",
+      "related_edges": [
+        "e2"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    }
+  ]
+}

@@ -1,0 +1,329 @@
+{
+  "bridge_name": "lifi_2024",
+  "version": "1.0",
+  "nodes": [
+    {
+      "node_id": "BridgedToken",
+      "node_type": "token",
+      "chain": "source",
+      "address": "",
+      "functions": []
+    },
+    {
+      "node_id": "LiFiDiamond",
+      "node_type": "router",
+      "chain": "source",
+      "address": "",
+      "functions": []
+    }
+  ],
+  "edges": [
+    {
+      "edge_id": "e1",
+      "src": "system",
+      "dst": "to",
+      "label": "mint",
+      "token": "BridgedToken",
+      "conditions": [
+        "require(minter[msg.sender], \"not minter\")"
+      ],
+      "condition_objects": [
+        {
+          "type": "generic",
+          "params": {
+            "expression": "require(minter[msg.sender], \"not minter\")"
+          }
+        }
+      ],
+      "function_signature": "mint(address,uint256)"
+    },
+    {
+      "edge_id": "e2",
+      "src": "msg.sender",
+      "dst": "to",
+      "label": "transfer",
+      "token": "BridgedToken",
+      "conditions": [
+        "require(balanceOf[msg.sender] >= amount, \"balance\")"
+      ],
+      "condition_objects": [
+        {
+          "type": "balance",
+          "params": {
+            "expression": "require(balanceOf[msg.sender] >= amount, \"balance\")"
+          }
+        }
+      ],
+      "function_signature": "transfer(address,uint256)"
+    },
+    {
+      "edge_id": "e3",
+      "src": "from",
+      "dst": "to",
+      "label": "transfer",
+      "token": "BridgedToken",
+      "conditions": [
+        "require(allowance[from][msg.sender] >= amount, \"allowance\")",
+        "require(balanceOf[from] >= amount, \"balance\")"
+      ],
+      "condition_objects": [
+        {
+          "type": "balance",
+          "params": {
+            "expression": "require(allowance[from][msg.sender] >= amount, \"allowance\")"
+          }
+        },
+        {
+          "type": "balance",
+          "params": {
+            "expression": "require(balanceOf[from] >= amount, \"balance\")"
+          }
+        }
+      ],
+      "function_signature": "transferFrom(address,address,uint256)"
+    }
+  ],
+  "invariants": [
+    {
+      "invariant_id": "asset_conservation_total_mint_not_exceed_locked",
+      "category": "asset_conservation",
+      "description": "The cumulative amount minted on the destination chain must never exceed the total amount locked on the source chain.",
+      "predicate": "totalMinted <= totalLocked",
+      "solidity_assertion": "require(totalMinted <= totalLocked, \"mint exceeds locked amount\");",
+      "related_edges": [
+        "e1"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "asset_conservation_balance_nonnegative",
+      "category": "asset_conservation",
+      "description": "Every account balance must remain non‑negative after any transfer or mint operation.",
+      "predicate": "balanceOf[account] >= 0 for all accounts",
+      "solidity_assertion": "assert(balanceOf[account] >= 0);",
+      "related_edges": [
+        "e1",
+        "e2",
+        "e3"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "asset_conservation_total_supply_consistency",
+      "category": "asset_conservation",
+      "description": "The token totalSupply must always equal the sum of all account balances.",
+      "predicate": "totalSupply == Σ_{a} balanceOf[a]",
+      "solidity_assertion": "assert(totalSupply == _sumBalances()); // _sumBalances() iterates over all accounts",
+      "related_edges": [
+        "e1",
+        "e2",
+        "e3"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "asset_conservation_no_overflow_on_mint",
+      "category": "asset_conservation",
+      "description": "Minting must not cause an arithmetic overflow of totalSupply.",
+      "predicate": "totalSupply + amount >= totalSupply",
+      "solidity_assertion": "require(totalSupply + amount >= totalSupply, \"mint overflow\");",
+      "related_edges": [
+        "e1"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "asset_conservation_locked_amount_decreases_on_mint",
+      "category": "asset_conservation",
+      "description": "When tokens are minted on the destination chain, the locked amount on the source chain is reduced by the same value.",
+      "predicate": "lockedAmount_before - amount == lockedAmount_after",
+      "solidity_assertion": "require(lockedAmount_before - amount == lockedAmount_after, \"locked amount mismatch after mint\");",
+      "related_edges": [
+        "e1"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "asset_conservation_mint_amount_nonzero",
+      "category": "asset_conservation",
+      "description": "Mint calls must specify a strictly positive amount.",
+      "predicate": "amount > 0",
+      "solidity_assertion": "require(amount > 0, \"mint amount zero\");",
+      "related_edges": [
+        "e1"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "authorization_mint_only_by_minter",
+      "category": "authorization",
+      "description": "Only addresses that have the minter role may invoke the mint function.",
+      "predicate": "minter[msg.sender] == true",
+      "solidity_assertion": "require(minter[msg.sender], \"not minter\");",
+      "related_edges": [
+        "e1"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "authorization_mint_requires_valid_relay_proof",
+      "category": "authorization",
+      "description": "Minting must be accompanied by a verified relay proof that the corresponding lock event occurred on the source chain.",
+      "predicate": "relayProofValid[msg.sender] == true",
+      "solidity_assertion": "require(relayProofValid[msg.sender], \"invalid relay proof\");",
+      "related_edges": [
+        "e1"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "authorization_transfer_requires_sufficient_balance",
+      "category": "authorization",
+      "description": "A direct transfer can only succeed if the sender’s balance covers the transferred amount.",
+      "predicate": "balanceOf[msg.sender] >= amount",
+      "solidity_assertion": "require(balanceOf[msg.sender] >= amount, \"insufficient balance\");",
+      "related_edges": [
+        "e2"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "authorization_transfer_not_paused",
+      "category": "authorization",
+      "description": "Transfers are prohibited while the contract is in a paused state.",
+      "predicate": "!paused",
+      "solidity_assertion": "require(!paused, \"contract paused\");",
+      "related_edges": [
+        "e2",
+        "e3"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "authorization_transfer_from_requires_allowance_and_balance",
+      "category": "authorization",
+      "description": "transferFrom must verify both allowance and the owner’s balance before moving tokens.",
+      "predicate": "allowance[from][msg.sender] >= amount && balanceOf[from] >= amount",
+      "solidity_assertion": "require(allowance[from][msg.sender] >= amount && balanceOf[from] >= amount, \"allowance or balance insufficient\");",
+      "related_edges": [
+        "e3"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "authorization_transfer_from_caller_is_approved",
+      "category": "authorization",
+      "description": "The caller of transferFrom must be explicitly approved by the token holder.",
+      "predicate": "allowance[from][msg.sender] > 0",
+      "solidity_assertion": "require(allowance[from][msg.sender] > 0, \"caller not approved\");",
+      "related_edges": [
+        "e3"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "authorization_only_router_can_initiate_crosschain",
+      "category": "authorization",
+      "description": "Only the LiFiDiamond router contract may call functions that start a cross‑chain transfer.",
+      "predicate": "msg.sender == address(LiFiDiamond)",
+      "solidity_assertion": "require(msg.sender == address(LiFiDiamond), \"caller not router\");",
+      "related_edges": [
+        "e2",
+        "e3"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "uniqueness_nonce_not_reused",
+      "category": "uniqueness",
+      "description": "Each nonce used in a cross‑chain message must be unique and never processed twice.",
+      "predicate": "!usedNonce[nonce]",
+      "solidity_assertion": "require(!usedNonce[nonce], \"nonce already used\"); usedNonce[nonce] = true;",
+      "related_edges": [
+        "e1"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "uniqueness_mint_id_single_consumption",
+      "category": "uniqueness",
+      "description": "A mint identifier (e.g., lockTxHash) can be consumed at most once.",
+      "predicate": "!minted[lockTxHash]",
+      "solidity_assertion": "require(!minted[lockTxHash], \"mint already processed\"); minted[lockTxHash] = true;",
+      "related_edges": [
+        "e1"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "uniqueness_transfer_id_single_consumption",
+      "category": "uniqueness",
+      "description": "A transfer identifier must not be used more than once.",
+      "predicate": "!transferred[transferId]",
+      "solidity_assertion": "require(!transferred[transferId], \"transfer already processed\"); transferred[transferId] = true;",
+      "related_edges": [
+        "e2",
+        "e3"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "uniqueness_relay_message_processed_once",
+      "category": "uniqueness",
+      "description": "Each relay message from the source chain is marked as processed after handling to prevent replay.",
+      "predicate": "!processedMessage[msgHash]",
+      "solidity_assertion": "require(!processedMessage[msgHash], \"relay message replay\"); processedMessage[msgHash] = true;",
+      "related_edges": [
+        "e1"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "uniqueness_allowance_spent_once_per_nonce",
+      "category": "uniqueness",
+      "description": "When allowance is consumed via transferFrom, the associated nonce must be recorded to avoid double‑spending.",
+      "predicate": "!allowanceSpentNonce[from][nonce]",
+      "solidity_assertion": "require(!allowanceSpentNonce[from][nonce], \"allowance nonce reused\"); allowanceSpentNonce[from][nonce] = true;",
+      "related_edges": [
+        "e3"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    }
+  ]
+}

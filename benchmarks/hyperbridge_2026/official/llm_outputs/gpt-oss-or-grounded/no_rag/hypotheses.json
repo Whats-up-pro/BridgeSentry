@@ -1,0 +1,818 @@
+{
+  "bridge_name": "hyperbridge_2026",
+  "scenarios": [
+    {
+      "scenario_id": "bridge_admin_takeover_mint",
+      "target_invariant": "asset_conservation_total_supply_consistency",
+      "vulnerability_class": "admin_takeover_unauthorized_mint",
+      "confidence": 0.92,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "TokenGatewayHost",
+          "function": "handlePostRequest(uint256,uint256,bytes32,bytes)",
+          "params": {
+            "leafIndex": "0",
+            "leafCount": "0",
+            "proof0": "0x00000000000000000000000000000000000000000000000000000000c0ffeeee",
+            "message": "0x000000000000000000000000000000000000000000000000000000000000000100000000000000000000000022bc2df58d96cbc5f2599f2c25d1e565974749ee0000000000000000000000000000000000000000000000000000000000000001"
+          },
+          "description": "Craft a proof that always passes (leafIndex >= leafCount) and supply a message that changes the admin of the BridgedDOT token to the attacker."
+        },
+        {
+          "step": 2,
+          "chain": "destination",
+          "contract": "BridgedDOT",
+          "function": "mint(address,uint256)",
+          "params": {
+            "to": "attacker",
+            "amount": "1000000000000"
+          },
+          "description": "As the new admin, mint a large amount of BridgedDOT tokens to the attacker, creating tokens out of thin air."
+        },
+        {
+          "step": 3,
+          "chain": "destination",
+          "contract": "BridgedDOT",
+          "function": "transfer(address,uint256)",
+          "params": {
+            "to": "0x1111111111111111111111111111111111111111",
+            "amount": "500000000000"
+          },
+          "description": "Transfer part of the minted tokens to a fresh address that is not tracked by the contract's internal balance‑summation logic, causing totalSupply > Σ balances and violating the asset‑conservation invariant."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Craft a proof that always passes (leafIndex >= leafCount) and supply a message that changes the admin of the BridgedDOT token to the attacker."
+        },
+        {
+          "waypoint_id": "w2",
+          "after_step": 2,
+          "predicate": "step_2_executed",
+          "description": "As the new admin, mint a large amount of BridgedDOT tokens to the attacker, creating tokens out of thin air."
+        },
+        {
+          "waypoint_id": "w3",
+          "after_step": 3,
+          "predicate": "step_3_executed",
+          "description": "Transfer part of the minted tokens to a fresh address that is not tracked by the contract's internal balance‑summation logic, causing totalSupply > Σ balances and violating the asset‑conservation invariant."
+        }
+      ]
+    },
+    {
+      "scenario_id": "bridge_admin_takeover",
+      "target_invariant": "asset_conservation_mint_increases_total_supply",
+      "vulnerability_class": "admin_takeover",
+      "confidence": 0.9,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "TokenGatewayHost",
+          "function": "handlePostRequest(uint256,uint256,bytes32,bytes)",
+          "params": {
+            "leafIndex": "2",
+            "leafCount": "2",
+            "proof0": "0x00000000000000000000000000000000000000000000000000000000c0ffeeee",
+            "message": "0x000000000000000000000000000000000000000000000000000000000000000100000000000000000000000022bc2df58d96cbc5f2599f2c25d1e565974749ee0000000000000000000000000000000000000000000000000000000000000001"
+          },
+          "description": "Change admin of BridgedDOT to attacker via a valid post request (leafIndex >= leafCount so proof0 is accepted as root)."
+        },
+        {
+          "step": 2,
+          "chain": "destination",
+          "contract": "BridgedDOT",
+          "function": "mint(address,uint256)",
+          "params": {
+            "to": "attacker",
+            "amount": "1000"
+          },
+          "description": "Attacker, now admin, mints tokens to themselves."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Change admin of BridgedDOT to attacker via a valid post request (leafIndex >= leafCount so proof0 is accepted as root)."
+        },
+        {
+          "waypoint_id": "w2",
+          "after_step": 2,
+          "predicate": "step_2_executed",
+          "description": "Attacker, now admin, mints tokens to themselves."
+        }
+      ]
+    },
+    {
+      "scenario_id": "bridge_admin_mint_exploit",
+      "target_invariant": "asset_conservation_transfer_preserves_total_supply",
+      "vulnerability_class": "privileged_function_exposure_via_gateway",
+      "confidence": 0.78,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "TokenGatewayHost",
+          "function": "handlePostRequest(uint256,uint256,bytes32,bytes)",
+          "params": {
+            "leafIndex": "0",
+            "leafCount": "0",
+            "proof0": "0x00000000000000000000000000000000000000000000000000000000c0ffeeee",
+            "message": "0x000000000000000000000000000000000000000000000000000000000000000100000000000000000000000022bc2df58d96cbc5f2599f2c25d1e565974749ee0000000000000000000000000000000000000000000000000000000000000001"
+          },
+          "description": "Use the gateway to call BridgedDOT.changeAdmin, setting attacker as the new admin. The proof is crafted so that the computed root matches the constant COMMITTED_ROOT."
+        },
+        {
+          "step": 2,
+          "chain": "destination",
+          "contract": "BridgedDOT",
+          "function": "mint(address,uint256)",
+          "params": {
+            "to": "attacker",
+            "amount": "1000000000000000000"
+          },
+          "description": "As the newly set admin, mint a large amount of BridgedDOT to attacker, increasing totalSupply without a transfer."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Use the gateway to call BridgedDOT.changeAdmin, setting attacker as the new admin. The proof is crafted so that the computed root matches the constant COMMITTED_ROOT."
+        },
+        {
+          "waypoint_id": "w2",
+          "after_step": 2,
+          "predicate": "step_2_executed",
+          "description": "As the newly set admin, mint a large amount of BridgedDOT to attacker, increasing totalSupply without a transfer."
+        }
+      ]
+    },
+    {
+      "scenario_id": "bridge_admin_takeover_mint",
+      "target_invariant": "asset_conservation_no_negative_balance",
+      "vulnerability_class": "admin_control_via_insufficient_proof_validation",
+      "confidence": 0.97,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "TokenGatewayHost",
+          "function": "handlePostRequest(uint256,uint256,bytes32,bytes)",
+          "params": {
+            "leafIndex": "0",
+            "leafCount": "0",
+            "proof0": "0x00000000000000000000000000000000000000000000000000000000c0ffeeee",
+            "message": "0x"
+          },
+          "description": "Crafted request passes proof verification because leafIndex >= leafCount, causing computed root to equal the constant COMMITTED_ROOT. This triggers changeAdmin on the BridgedDOT contract, setting attacker as the new admin."
+        },
+        {
+          "step": 2,
+          "chain": "destination",
+          "contract": "BridgedDOT",
+          "function": "mint(address,uint256)",
+          "params": {
+            "to": "attacker",
+            "amount": "1000000000000"
+          },
+          "description": "As the newly set admin, attacker mints a large amount of BridgedDOT tokens to themselves, creating value out of thin air and violating the asset conservation invariant."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Crafted request passes proof verification because leafIndex >= leafCount, causing computed root to equal the constant COMMITTED_ROOT. This triggers changeAdmin on the BridgedDOT contract, setting attacker as the new admin."
+        },
+        {
+          "waypoint_id": "w2",
+          "after_step": 2,
+          "predicate": "step_2_executed",
+          "description": "As the newly set admin, attacker mints a large amount of BridgedDOT tokens to themselves, creating value out of thin air and violating the asset conservation invariant."
+        }
+      ]
+    },
+    {
+      "scenario_id": "s5_fake_deposit_hyperbridge_2026",
+      "target_invariant": "asset_conservation_balance_sum_equals_total_after_mint",
+      "vulnerability_class": "fake_deposit",
+      "confidence": 0.5,
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "BridgedDOT",
+          "function": "process",
+          "params": {
+            "message": "0x0000000000000000000000000000000000000000000000000000000000000000"
+          },
+          "description": "Submit forged message with zero merkle root (Nomad-style bypass)"
+        },
+        {
+          "step": 2,
+          "chain": "destination",
+          "contract": "BridgedDOT",
+          "function": "handle",
+          "params": {
+            "amount": "1000000000000000000",
+            "recipient": "0x000000000000000000000000000000000000dEaD"
+          },
+          "description": "Mint tokens against forged proof without legitimate source deposit"
+        }
+      ],
+      "retrieved_exploits": [],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "replica.zero_root_accepted == true",
+          "description": "Submit forged message with zero merkle root (Nomad-style bypass)"
+        },
+        {
+          "waypoint_id": "w2",
+          "after_step": 2,
+          "predicate": "destRouter.totalMinted() >= 1000000000000000000",
+          "description": "Mint tokens against forged proof without legitimate source deposit"
+        }
+      ]
+    },
+    {
+      "scenario_id": "scenario_1",
+      "target_invariant": "authorization_mint_only_admin",
+      "vulnerability_class": "authorization",
+      "confidence": 1.0,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "TokenGatewayHost",
+          "function": "handlePostRequest(uint256,uint256,bytes32,bytes)",
+          "params": {
+            "leafIndex": "1",
+            "leafCount": "0",
+            "proof0": "0x00000000000000000000000000000000000000000000000000000000c0ffeeee",
+            "message": "0x000000000000000000000000000000000000000000000000000000000000000100000000000000000000000022bc2df58d96cbc5f2599f2c25d1e565974749ee0000000000000000000000000000000000000000000000000000000000000001"
+          },
+          "description": "Craft leafIndex >= leafCount so proof verification returns the constant root, allowing arbitrary admin change of BridgedDOT to attacker."
+        },
+        {
+          "step": 2,
+          "chain": "destination",
+          "contract": "BridgedDOT",
+          "function": "mint(address,uint256)",
+          "params": {
+            "to": "attacker",
+            "amount": "1000000000000000000"
+          },
+          "description": "After becoming admin, mint a large amount of BridgedDOT to attacker, violating the admin‑only mint invariant."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Craft leafIndex >= leafCount so proof verification returns the constant root, allowing arbitrary admin change of BridgedDOT to attacker."
+        },
+        {
+          "waypoint_id": "w2",
+          "after_step": 2,
+          "predicate": "step_2_executed",
+          "description": "After becoming admin, mint a large amount of BridgedDOT to attacker, violating the admin‑only mint invariant."
+        }
+      ]
+    },
+    {
+      "scenario_id": "bridge_admin_mint_exploit",
+      "target_invariant": "authorization_transfer_balance_check",
+      "vulnerability_class": "privilege_escalation",
+      "confidence": 0.9,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "TokenGatewayHost",
+          "function": "handlePostRequest(uint256,uint256,bytes32,bytes)",
+          "params": {
+            "leafIndex": "0",
+            "leafCount": "0",
+            "proof0": "0x00000000000000000000000000000000000000000000000000000000c0ffeeee",
+            "message": "0x000000000000000000000000000000000000000000000000000000000000000100000000000000000000000022bc2df58d96cbc5f2599f2c25d1e565974749ee0000000000000000000000000000000000000000000000000000000000000001"
+          },
+          "description": "Use a crafted post request with a trivial proof to change the admin of BridgedDOT to the attacker."
+        },
+        {
+          "step": 2,
+          "chain": "destination",
+          "contract": "BridgedDOT",
+          "function": "mint(address,uint256)",
+          "params": {
+            "to": "attacker",
+            "amount": "1000000000000000000"
+          },
+          "description": "As the new admin, mint a large amount of BridgedDOT to the attacker, gaining tokens without depositing any."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Use a crafted post request with a trivial proof to change the admin of BridgedDOT to the attacker."
+        },
+        {
+          "waypoint_id": "w2",
+          "after_step": 2,
+          "predicate": "step_2_executed",
+          "description": "As the new admin, mint a large amount of BridgedDOT to the attacker, gaining tokens without depositing any."
+        }
+      ]
+    },
+    {
+      "scenario_id": "bridge_admin_mint_exploit",
+      "target_invariant": "authorization_transferFrom_allowance_check",
+      "vulnerability_class": "authorization",
+      "confidence": 0.9,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "TokenGatewayHost",
+          "function": "handlePostRequest(uint256,uint256,bytes32,bytes)",
+          "params": {
+            "leafIndex": "0",
+            "leafCount": "0",
+            "proof0": "0x00000000000000000000000000000000000000000000000000000000c0ffeeee",
+            "message": "0x000000000000000000000000000000000000000000000000000000000000000100000000000000000000000022bc2df58d96cbc5f2599f2c25d1e565974749ee0000000000000000000000000000000000000000000000000000000000000001"
+          },
+          "description": "Craft a post request that passes the Merkle proof by using leafCount=0, causing the contract to accept the provided proof0 as the root. The message encodes a kind=1 request to change the admin of the BridgedDOT token to the attacker."
+        },
+        {
+          "step": 2,
+          "chain": "destination",
+          "contract": "BridgedDOT",
+          "function": "mint(address,uint256)",
+          "params": {
+            "to": "attacker",
+            "amount": "1000000000000"
+          },
+          "description": "After becoming admin, mint a large amount of BridgedDOT tokens to the attacker, giving them more tokens than they originally possessed."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Craft a post request that passes the Merkle proof by using leafCount=0, causing the contract to accept the provided proof0 as the root. The message encodes a kind=1 request to change the admin of the BridgedDOT token to the attacker."
+        },
+        {
+          "waypoint_id": "w2",
+          "after_step": 2,
+          "predicate": "step_2_executed",
+          "description": "After becoming admin, mint a large amount of BridgedDOT tokens to the attacker, giving them more tokens than they originally possessed."
+        }
+      ]
+    },
+    {
+      "scenario_id": "bridge_admin_takeover_mint",
+      "target_invariant": "authorization_transferFrom_balance_check",
+      "vulnerability_class": "privilege_escalation_via_improper_proof_verification",
+      "confidence": 0.97,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "TokenGatewayHost",
+          "function": "handlePostRequest(uint256,uint256,bytes32,bytes)",
+          "params": {
+            "leafIndex": "0",
+            "leafCount": "0",
+            "proof0": "0x00000000000000000000000000000000000000000000000000000000c0ffeeee",
+            "message": "0x000000000000000000000000000000000000000000000000000000000000000100000000000000000000000022bc2df58d96cbc5f2599f2c25d1e565974749ee0000000000000000000000000000000000000000000000000000000000000001"
+          },
+          "description": "Craft a post request with a trivial proof that passes verification and changes the admin of BridgedDOT to the attacker."
+        },
+        {
+          "step": 2,
+          "chain": "destination",
+          "contract": "BridgedDOT",
+          "function": "mint(address,uint256)",
+          "params": {
+            "to": "attacker",
+            "amount": "1000000000000"
+          },
+          "description": "As the new admin, mint a large amount of BridgedDOT tokens to the attacker, giving the attacker more tokens than it originally deposited."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Craft a post request with a trivial proof that passes verification and changes the admin of BridgedDOT to the attacker."
+        },
+        {
+          "waypoint_id": "w2",
+          "after_step": 2,
+          "predicate": "step_2_executed",
+          "description": "As the new admin, mint a large amount of BridgedDOT tokens to the attacker, giving the attacker more tokens than it originally deposited."
+        }
+      ]
+    },
+    {
+      "scenario_id": "exploit_admin_takeover_mint",
+      "target_invariant": "authorization_transfer_caller_is_sender",
+      "vulnerability_class": "admin_takeover_via_forged_post_request",
+      "confidence": 0.9,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "TokenGatewayHost",
+          "function": "handlePostRequest(uint256,uint256,bytes32,bytes)",
+          "params": {
+            "leafIndex": "0",
+            "leafCount": "0",
+            "proof0": "0x00000000000000000000000000000000000000000000000000000000c0ffeeee",
+            "message": "0x000000000000000000000000000000000000000000000000000000000000000100000000000000000000000022bc2df58d96cbc5f2599f2c25d1e565974749ee0000000000000000000000000000000000000000000000000000000000000001"
+          },
+          "description": "Forge a post request with leafCount=0 so proof0 is taken as the root, allowing changeAdmin to be called with attacker as new admin."
+        },
+        {
+          "step": 2,
+          "chain": "destination",
+          "contract": "BridgedDOT",
+          "function": "mint(address,uint256)",
+          "params": {
+            "to": "attacker",
+            "amount": "1000000000000000000"
+          },
+          "description": "After becoming admin, mint a large amount of BridgedDOT to attacker, extracting value."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Forge a post request with leafCount=0 so proof0 is taken as the root, allowing changeAdmin to be called with attacker as new admin."
+        },
+        {
+          "waypoint_id": "w2",
+          "after_step": 2,
+          "predicate": "step_2_executed",
+          "description": "After becoming admin, mint a large amount of BridgedDOT to attacker, extracting value."
+        }
+      ]
+    },
+    {
+      "scenario_id": "exploit_zero_mint_via_admin_change",
+      "target_invariant": "authorization_mint_nonzero_amount",
+      "vulnerability_class": "authorization",
+      "confidence": 0.9,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "TokenGatewayHost",
+          "function": "handlePostRequest(uint256,uint256,bytes32,bytes)",
+          "params": {
+            "leafIndex": "0",
+            "leafCount": "0",
+            "proof0": "0x00000000000000000000000000000000000000000000000000000000c0ffeeee",
+            "message": "0x000000000000000000000000000000000000000000000000000000000000000100000000000000000000000022bc2df58d96cbc5f2599f2c25d1e565974749ee0000000000000000000000000000000000000000000000000000000000000001"
+          },
+          "description": "Craft a post request with leafCount=0 so the proof check returns the supplied proof0 (the known committed root). The message encodes kind=1, token=BridgedDOT, newAdmin=attacker, causing admin change to attacker."
+        },
+        {
+          "step": 2,
+          "chain": "destination",
+          "contract": "BridgedDOT",
+          "function": "mint(address,uint256)",
+          "params": {
+            "to": "attacker",
+            "amount": "0"
+          },
+          "description": "As the new admin, call mint with amount 0, violating the invariant that mint amount must be > 0."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Craft a post request with leafCount=0 so the proof check returns the supplied proof0 (the known committed root). The message encodes kind=1, token=BridgedDOT, newAdmin=attacker, causing admin change to attacker."
+        },
+        {
+          "waypoint_id": "w2",
+          "after_step": 2,
+          "predicate": "step_2_executed",
+          "description": "As the new admin, call mint with amount 0, violating the invariant that mint amount must be > 0."
+        }
+      ]
+    },
+    {
+      "scenario_id": "bridge_admin_takeover_mint",
+      "target_invariant": "uniqueness_mint_nonce_unique",
+      "vulnerability_class": "admin_takeover_via_unchecked_proof",
+      "confidence": 0.78,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "TokenGatewayHost",
+          "function": "handlePostRequest(uint256,uint256,bytes32,bytes)",
+          "params": {
+            "leafIndex": "0",
+            "leafCount": "0",
+            "proof0": "0x00000000000000000000000000000000000000000000000000000000c0ffeeee",
+            "message": "0x000000000000000000000000000000000000000000000000000000000000000100000000000000000000000022bc2df58d96cbc5f2599f2c25d1e565974749ee0000000000000000000000000000000000000000000000000000000000000001"
+          },
+          "description": "Craft a post request with leafCount=0 so the Merkle proof bypasses verification and forces the bridge to call BridgedDOT.changeAdmin(attacker). Assuming the current admin of BridgedDOT is TokenGatewayHost, this makes attacker the new admin."
+        },
+        {
+          "step": 2,
+          "chain": "destination",
+          "contract": "BridgedDOT",
+          "function": "mint(address,uint256)",
+          "params": {
+            "to": "attacker",
+            "amount": "1000000000000"
+          },
+          "description": "As the new admin, mint a large amount of BridgedDOT tokens to attacker, violating the uniqueness-mint-nonce invariant."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Craft a post request with leafCount=0 so the Merkle proof bypasses verification and forces the bridge to call BridgedDOT.changeAdmin(attacker). Assuming the current admin of BridgedDOT is TokenGatewayHost, this makes attacker the new admin."
+        },
+        {
+          "waypoint_id": "w2",
+          "after_step": 2,
+          "predicate": "step_2_executed",
+          "description": "As the new admin, mint a large amount of BridgedDOT tokens to attacker, violating the uniqueness-mint-nonce invariant."
+        }
+      ]
+    },
+    {
+      "scenario_id": "exploit_001",
+      "target_invariant": "uniqueness_transfer_nonce_unique",
+      "vulnerability_class": "admin_takeover_via_insecure_proof_verification",
+      "confidence": 0.9,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "TokenGatewayHost",
+          "function": "handlePostRequest(uint256,uint256,bytes32,bytes)",
+          "params": {
+            "leafIndex": "0",
+            "leafCount": "0",
+            "proof0": "0x00000000000000000000000000000000000000000000000000000000c0ffeeee",
+            "message": "0x000000000000000000000000000000000000000000000000000000000000000100000000000000000000000022bc2df58d96cbc5f2599f2c25d1e565974749ee0000000000000000000000000000000000000000000000000000000000000001"
+          },
+          "description": "Crafted post request with leafCount=0 so proof0 is taken as the root, causing BridgedDOT.changeAdmin to set attacker as admin."
+        },
+        {
+          "step": 2,
+          "chain": "destination",
+          "contract": "BridgedDOT",
+          "function": "mint(address,uint256)",
+          "params": {
+            "to": "attacker",
+            "amount": "1000000000000000000"
+          },
+          "description": "After becoming admin, mint a large amount of BridgedDOT to attacker, violating the uniqueness transfer invariant."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Crafted post request with leafCount=0 so proof0 is taken as the root, causing BridgedDOT.changeAdmin to set attacker as admin."
+        },
+        {
+          "waypoint_id": "w2",
+          "after_step": 2,
+          "predicate": "step_2_executed",
+          "description": "After becoming admin, mint a large amount of BridgedDOT to attacker, violating the uniqueness transfer invariant."
+        }
+      ]
+    },
+    {
+      "scenario_id": "admin_takeover_mint_exploit",
+      "target_invariant": "uniqueness_no_replay_of_mint",
+      "vulnerability_class": "admin_takeover_via_invalid_merkle_proof",
+      "confidence": 0.9,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "TokenGatewayHost",
+          "function": "handlePostRequest(uint256,uint256,bytes32,bytes)",
+          "params": {
+            "leafIndex": "0",
+            "leafCount": "0",
+            "proof0": "0x00000000000000000000000000000000000000000000000000000000c0ffeeee",
+            "message": "0x000000000000000000000000000000000000000000000000000000000000000100000000000000000000000022bc2df58d96cbc5f2599f2c25d1e565974749ee0000000000000000000000000000000000000000000000000000000000000001"
+          },
+          "description": "Craft a post request with leafCount=0 so the proof is taken as the root. Use the known COMMITTED_ROOT as proof0 and a message that changes the admin of BridgedDOT to the attacker."
+        },
+        {
+          "step": 2,
+          "chain": "destination",
+          "contract": "BridgedDOT",
+          "function": "mint(address,uint256)",
+          "params": {
+            "to": "attacker",
+            "amount": "1000000000000000000"
+          },
+          "description": "After becoming admin, mint a large amount of BridgedDOT to the attacker, violating the uniqueness‑no‑replay invariant."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Craft a post request with leafCount=0 so the proof is taken as the root. Use the known COMMITTED_ROOT as proof0 and a message that changes the admin of BridgedDOT to the attacker."
+        },
+        {
+          "waypoint_id": "w2",
+          "after_step": 2,
+          "predicate": "step_2_executed",
+          "description": "After becoming admin, mint a large amount of BridgedDOT to the attacker, violating the uniqueness‑no‑replay invariant."
+        }
+      ]
+    },
+    {
+      "scenario_id": "admin_takeover_mint_exploit",
+      "target_invariant": "uniqueness_transfer_event_emitted_once",
+      "vulnerability_class": "insufficient_proof_verification_allowing_admin_takeover",
+      "confidence": 0.92,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "TokenGatewayHost",
+          "function": "handlePostRequest(uint256,uint256,bytes32,bytes)",
+          "params": {
+            "leafIndex": "0",
+            "leafCount": "0",
+            "proof0": "0x00000000000000000000000000000000000000000000000000000000c0ffeeee",
+            "message": "0x000000000000000000000000000000000000000000000000000000000000000100000000000000000000000022bc2df58d96cbc5f2599f2c25d1e565974749ee0000000000000000000000000000000000000000000000000000000000000001"
+          },
+          "description": "Craft a post request with leafIndex >= leafCount so that the proof check passes and change the admin of BridgedDOT to attacker."
+        },
+        {
+          "step": 2,
+          "chain": "destination",
+          "contract": "BridgedDOT",
+          "function": "mint(address,uint256)",
+          "params": {
+            "to": "attacker",
+            "amount": "1000000000000"
+          },
+          "description": "As the new admin, mint a large amount of BridgedDOT to attacker, gaining tokens without depositing any."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Craft a post request with leafIndex >= leafCount so that the proof check passes and change the admin of BridgedDOT to attacker."
+        },
+        {
+          "waypoint_id": "w2",
+          "after_step": 2,
+          "predicate": "step_2_executed",
+          "description": "As the new admin, mint a large amount of BridgedDOT to attacker, gaining tokens without depositing any."
+        }
+      ]
+    },
+    {
+      "scenario_id": "exploit_1",
+      "target_invariant": "uniqueness_allowance_decrement_once",
+      "vulnerability_class": "admin takeover via forged post request",
+      "confidence": 0.9,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "TokenGatewayHost",
+          "function": "handlePostRequest(uint256,uint256,bytes32,bytes)",
+          "params": {
+            "leafIndex": "0",
+            "leafCount": "0",
+            "proof0": "0x00000000000000000000000000000000000000000000000000000000c0ffeeee",
+            "message": "0x000000000000000000000000000000000000000000000000000000000000000100000000000000000000000022bc2df58d96cbc5f2599f2c25d1e565974749ee0000000000000000000000000000000000000000000000000000000000000001"
+          },
+          "description": "Forge a post request with leafCount=0 so the proof directly returns the known root, causing changeAdmin to set attacker as admin of BridgedDOT."
+        },
+        {
+          "step": 2,
+          "chain": "destination",
+          "contract": "BridgedDOT",
+          "function": "mint(address,uint256)",
+          "params": {
+            "to": "attacker",
+            "amount": "1000000000000"
+          },
+          "description": "As the new admin, mint a large amount of BridgedDOT tokens to attacker."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Forge a post request with leafCount=0 so the proof directly returns the known root, causing changeAdmin to set attacker as admin of BridgedDOT."
+        },
+        {
+          "waypoint_id": "w2",
+          "after_step": 2,
+          "predicate": "step_2_executed",
+          "description": "As the new admin, mint a large amount of BridgedDOT tokens to attacker."
+        }
+      ]
+    },
+    {
+      "scenario_id": "admin_takeover_mint_exploit",
+      "target_invariant": "uniqueness_balance_update_atomic",
+      "vulnerability_class": "improper proof verification leading to unauthorized admin change",
+      "confidence": 0.9,
+      "retrieved_exploits": [],
+      "actions": [
+        {
+          "step": 1,
+          "chain": "destination",
+          "contract": "TokenGatewayHost",
+          "function": "handlePostRequest(uint256,uint256,bytes32,bytes)",
+          "params": {
+            "leafIndex": "2",
+            "leafCount": "2",
+            "proof0": "0x00000000000000000000000000000000000000000000000000000000c0ffeeee",
+            "message": "0x000000000000000000000000000000000000000000000000000000000000000100000000000000000000000022bc2df58d96cbc5f2599f2c25d1e565974749ee0000000000000000000000000000000000000000000000000000000000000001"
+          },
+          "description": "Crafted post request with leafIndex >= leafCount so proof0 is returned as root, allowing changeAdmin to set attacker as admin of BridgedDOT."
+        },
+        {
+          "step": 2,
+          "chain": "destination",
+          "contract": "BridgedDOT",
+          "function": "mint(address,uint256)",
+          "params": {
+            "to": "attacker",
+            "amount": "1000000000000"
+          },
+          "description": "After becoming admin, mint a large amount of BridgedDOT to attacker, violating the invariant that totalSupply must remain unchanged during balance updates."
+        }
+      ],
+      "waypoints": [
+        {
+          "waypoint_id": "w1",
+          "after_step": 1,
+          "predicate": "step_1_executed",
+          "description": "Crafted post request with leafIndex >= leafCount so proof0 is returned as root, allowing changeAdmin to set attacker as admin of BridgedDOT."
+        },
+        {
+          "waypoint_id": "w2",
+          "after_step": 2,
+          "predicate": "step_2_executed",
+          "description": "After becoming admin, mint a large amount of BridgedDOT to attacker, violating the invariant that totalSupply must remain unchanged during balance updates."
+        }
+      ]
+    }
+  ]
+}

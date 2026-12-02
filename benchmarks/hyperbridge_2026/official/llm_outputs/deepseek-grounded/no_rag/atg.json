@@ -1,0 +1,300 @@
+{
+  "bridge_name": "hyperbridge_2026",
+  "version": "1.0",
+  "nodes": [
+    {
+      "node_id": "BridgedDOT",
+      "node_type": "token",
+      "chain": "source",
+      "address": "",
+      "functions": []
+    },
+    {
+      "node_id": "Host",
+      "node_type": "verifier",
+      "chain": "source",
+      "address": "",
+      "functions": []
+    },
+    {
+      "node_id": "TokenGatewayHost",
+      "node_type": "bridge",
+      "chain": "source",
+      "address": "",
+      "functions": []
+    }
+  ],
+  "edges": [
+    {
+      "edge_id": "e1",
+      "src": "bridge",
+      "dst": "bridge",
+      "label": "verify",
+      "token": "UNKNOWN",
+      "conditions": [],
+      "condition_objects": [],
+      "function_signature": "changeAdmin(address)"
+    },
+    {
+      "edge_id": "e2",
+      "src": "bridge",
+      "dst": "user",
+      "label": "mint",
+      "token": "UNKNOWN",
+      "conditions": [],
+      "condition_objects": [],
+      "function_signature": "mint(address,uint256)"
+    },
+    {
+      "edge_id": "e3",
+      "src": "bridge",
+      "dst": "bridge",
+      "label": "verify",
+      "token": "UNKNOWN",
+      "conditions": [],
+      "condition_objects": [],
+      "function_signature": "approve(address,uint256)"
+    },
+    {
+      "edge_id": "e4",
+      "src": "bridge",
+      "dst": "bridge",
+      "label": "verify",
+      "token": "UNKNOWN",
+      "conditions": [],
+      "condition_objects": [],
+      "function_signature": "transfer(address,uint256)"
+    },
+    {
+      "edge_id": "e5",
+      "src": "bridge",
+      "dst": "bridge",
+      "label": "verify",
+      "token": "UNKNOWN",
+      "conditions": [],
+      "condition_objects": [],
+      "function_signature": "transferFrom(address,address,uint256)"
+    },
+    {
+      "edge_id": "e6",
+      "src": "bridge",
+      "dst": "bridge",
+      "label": "verify",
+      "token": "UNKNOWN",
+      "conditions": [],
+      "condition_objects": [],
+      "function_signature": "overlayRoot(uint256)"
+    },
+    {
+      "edge_id": "e7",
+      "src": "bridge",
+      "dst": "bridge",
+      "label": "verify",
+      "token": "UNKNOWN",
+      "conditions": [],
+      "condition_objects": [],
+      "function_signature": "handlePostRequest(uint256,uint256,bytes32,bytes)"
+    }
+  ],
+  "invariants": [
+    {
+      "invariant_id": "mint_requires_authorization",
+      "category": "authorization",
+      "description": "Minting tokens requires verification from the bridge",
+      "predicate": "mint(address,uint256) → verify(address,uint256)",
+      "solidity_assertion": "require(hasRole(MINTER_ROLE, msg.sender), 'Unauthorized mint')",
+      "related_edges": [
+        "e2",
+        "e1"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "transfer_requires_approval",
+      "category": "authorization",
+      "description": "Transferring tokens requires prior approval",
+      "predicate": "transferFrom(address,address,uint256) → approve(address,uint256)",
+      "solidity_assertion": "require(allowance[from][msg.sender] >= value, 'Insufficient allowance')",
+      "related_edges": [
+        "e5",
+        "e3"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "admin_change_requires_verification",
+      "category": "authorization",
+      "description": "Changing admin requires verification",
+      "predicate": "changeAdmin(address) → verify(address)",
+      "solidity_assertion": "require(msg.sender == admin, 'Only admin can change admin')",
+      "related_edges": [
+        "e1"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "overlay_root_verification",
+      "category": "authorization",
+      "description": "Overlay root update requires verification",
+      "predicate": "overlayRoot(uint256) → verify(uint256)",
+      "solidity_assertion": "require(hasRole(ROOT_UPDATER_ROLE, msg.sender), 'Unauthorized root update')",
+      "related_edges": [
+        "e6"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "post_request_verification",
+      "category": "authorization",
+      "description": "Handling post request requires verification",
+      "predicate": "handlePostRequest(uint256,uint256,bytes32,bytes) → verify(uint256,uint256,bytes32,bytes)",
+      "solidity_assertion": "require(hasRole(REQUEST_HANDLER_ROLE, msg.sender), 'Unauthorized request handling')",
+      "related_edges": [
+        "e7"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "no_double_mint",
+      "category": "uniqueness",
+      "description": "Same mint request cannot be executed more than once",
+      "predicate": "∀ mintTx ∈ MintTxs: count(mintTx) ≤ 1",
+      "solidity_assertion": "require(!mintExecuted[nonce], 'Mint already executed')",
+      "related_edges": [
+        "e2"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "no_double_transfer",
+      "category": "uniqueness",
+      "description": "Same transfer request cannot be executed more than once",
+      "predicate": "∀ transferTx ∈ TransferTxs: count(transferTx) ≤ 1",
+      "solidity_assertion": "require(!transferExecuted[nonce], 'Transfer already executed')",
+      "related_edges": [
+        "e4",
+        "e5"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "no_double_admin_change",
+      "category": "uniqueness",
+      "description": "Same admin change request cannot be executed more than once",
+      "predicate": "∀ adminChangeTx ∈ AdminChangeTxs: count(adminChangeTx) ≤ 1",
+      "solidity_assertion": "require(!adminChangeExecuted[nonce], 'Admin change already executed')",
+      "related_edges": [
+        "e1"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "no_double_root_update",
+      "category": "uniqueness",
+      "description": "Same overlay root update cannot be executed more than once",
+      "predicate": "∀ rootUpdateTx ∈ RootUpdateTxs: count(rootUpdateTx) ≤ 1",
+      "solidity_assertion": "require(!rootUpdateExecuted[nonce], 'Root update already executed')",
+      "related_edges": [
+        "e6"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "no_double_post_request",
+      "category": "uniqueness",
+      "description": "Same post request cannot be executed more than once",
+      "predicate": "∀ postRequestTx ∈ PostRequestTxs: count(postRequestTx) ≤ 1",
+      "solidity_assertion": "require(!postRequestExecuted[nonce], 'Post request already executed')",
+      "related_edges": [
+        "e7"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "mint_amount_non_negative",
+      "category": "asset_conservation",
+      "description": "Mint amount must be non-negative",
+      "predicate": "∀ mintTx ∈ MintTxs: mintTx.amount ≥ 0",
+      "solidity_assertion": "require(amount > 0, 'Mint amount must be positive')",
+      "related_edges": [
+        "e2"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "transfer_amount_non_negative",
+      "category": "asset_conservation",
+      "description": "Transfer amount must be non-negative",
+      "predicate": "∀ transferTx ∈ TransferTxs: transferTx.amount ≥ 0",
+      "solidity_assertion": "require(amount > 0, 'Transfer amount must be positive')",
+      "related_edges": [
+        "e4",
+        "e5"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "admin_change_valid_address",
+      "category": "authorization",
+      "description": "Admin change must specify a valid address",
+      "predicate": "∀ adminChangeTx ∈ AdminChangeTxs: adminChangeTx.newAdmin ≠ address(0)",
+      "solidity_assertion": "require(newAdmin != address(0), 'Invalid admin address')",
+      "related_edges": [
+        "e1"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "root_update_valid_root",
+      "category": "authorization",
+      "description": "Overlay root update must specify a valid root",
+      "predicate": "∀ rootUpdateTx ∈ RootUpdateTxs: rootUpdateTx.root ≠ bytes32(0)",
+      "solidity_assertion": "require(root != bytes32(0), 'Invalid root')",
+      "related_edges": [
+        "e6"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    },
+    {
+      "invariant_id": "post_request_valid_data",
+      "category": "authorization",
+      "description": "Post request must have valid data",
+      "predicate": "∀ postRequestTx ∈ PostRequestTxs: postRequestTx.data.length > 0",
+      "solidity_assertion": "require(data.length > 0, 'Invalid post request data')",
+      "related_edges": [
+        "e7"
+      ],
+      "metadata": {
+        "lifecycle_stage": "schema_valid"
+      }
+    }
+  ]
+}
